@@ -1,21 +1,22 @@
 # Lab 1 — AI Use and Reflection
 
-**LLM/agent used:** Antigravity and Gemini
+I used the Antigravity coding agent. I mainly used Gemini 3.5 Flash as the LLM with a thinking level of Medium.
 
-## Selected key prompts (6–10)
+## Selected key prompts
 
-| # | Prompt (summarised) | What I did with the result |
+| # | Prompt | Actual Prompt Text |
 |---|---------------------|----------------------------|
-| 1 | The instructions don't explicitly mention Docker, only PostgreSQL. Why should I use Docker instead of a local install? | Evaluated technical tradeoffs between containerization and local binaries, deciding to use Docker Compose to guarantee environment parity and isolate database state. |
-| 2 | How do I construct my Prisma database connection string securely using the `docker-compose.yml` values? | Critically analyzed environment configuration best practices, mapped container credentials into `server/.env`, and verified `.env` was ignored by git to prevent secret leaks. |
-| 3 | My `.env` file has `PORT=3000` but the Docker config exposes port 5432. Will these conflict? | Analyzed network topology and port allocations, confirming port 3000 targets the Express REST API while 5432 is strictly scoped to PostgreSQL TCP traffic. |
-| 4 | The lab sheet requires specific fields for the Category model. How do I map this safely so the Prisma seed doesn't create duplicates? | Examined Prisma schema definitions and modified the seed script to use idempotent `upsert` queries rather than naive `create` operations to prevent duplicate primary key errors. |
-| 5 | I'm checking my `.gitignore` file. It blocks `.env` but allows `.env.example`. Is this the correct standard practice? | Audited security protocols to ensure credentials stay local while committing `.env.example` as a documented contract for team onboarding. |
-| 6 | Since my Pull Request is already open, how does pushing these database fixes affect the existing PR? | Traced GitHub git reference tracking to verify that pushing targeted fix commits updates the open PR seamlessly for peer review without needing duplicate PRs. |
-| 7 | How do I fix the ENOENT error when running `npm run test` inside the root directory? | Diagnosed workspace configuration issues, recognizing client and server hold independent `package.json` contexts, and structured targeted package-level execution scripts. |
-| 8 | How do I write a Vitest test for the React App component that mocks fetch and handles success/error states? | Critically reviewed test isolation principles, implementing mock fetch handlers for both resolved state rendering and rejected network error resilience. |
-| 9 | Why am I getting a TypeScript error saying 'Cannot find name global' in my Vitest test? | Rejected the AI's initial Node.js legacy recommendation (`global`) and explicitly replaced it with `globalThis` to maintain cross-environment JS spec compatibility. |
-| 10 | What is the exact sequence of documentation updates required before my teammate approves the Issue 4 PR? | Planned a disciplined Git workflow, ensuring test evidence, peer review logs, and AI reflections were committed to the feature branch before seeking final PR approval. |
+| 1 | Plan Lab1 Implementation | Read Lab 1 Requirement about Toktickit. Summarize all four issues, their dependencies, require outputs and required automate test. Propose an implementation plan only, do nothing with the code
+*my reflection:* It implement the work plan and give me better understanding of all the task|
+| 2 | Set Up Full-Stack Project| Setup the TokTickIT project tech stack as given in Lab 1 using React, TypeScript, Vite, and Bootstrap for the frontend, and Node.js, Express, and TypeScript for the backend. Configure PostgreSQL and Prisma. Use the required folder structure. Do not add functionality beyond the Lab 1 scope.
+*my reflection:* I had to recheck and follow up the prompt because it have more details that's new to me|
+| 3 | Implement Health Check | Add GET /api/health to the existing Express backend. It must pass both backend and frontend test 
+*my reflection:* It works perfectly in a first try, I'm just rechecking where it edit again to make sure I got it all |
+| 4 | Implement Category Feature | Create the Prisma Category model with the required fields and write a seed script with the 4 initial categories. Ensure the seed script is idempotent so running it multiple times does not produce duplicate errors.
+my reflection: The initial response used basic insert operations, so I had to prompt again to refine it with upsert to ensure idempotency.|
+| 5 | Build and Test Check System UI | Create a Bootstrap-based page with a "Check System" button. When clicked, show a loading state, call the health check and categories endpoints, display "System Status: Online" with the category list on success, and show "System Status: Offline" with an error message on failure. Include Vitest tests for all states. *my reflection:* It provided the component structure well, but I had to fix the UI a little more. |
+| 6 | Review Final Lab 1 Work | Review the completed TokTickIT Lab 1 implementation against all acceptance criteria. Check that the Git branch workflow (feature branches $\rightarrow$ lab1-staging $\rightarrow$ main), test suites (Supertest and Vitest), and documentation files (reviewer.md, tests.md, ai_use.md) meet all submission requirements. *my reflection:* This helped me double-check all verification steps and ensure no required files or acceptance criteria were missed before final submission.|
+
 
 ## Reflection
 
