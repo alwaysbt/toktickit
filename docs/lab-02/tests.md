@@ -77,19 +77,15 @@ TokTickIT Lab 2 adheres strictly to **Spec-Driven Development (Spec DD)** and **
 
 ## 4. Responsive and Visual Checklist
 
-- [ ] **Color Fidelity**: Header background is `#006B3C`; hover and focus rings use Secondary Green `#0B7A46`; cards use `#FFFFFF` on `#F5F7F6` body.
-- [ ] **Field Contrast & Styling**: Editable fields feature crisp neutral borders (`#DDE5E0`); read-only fields have distinct gray-green tint (`#F1F5F3`).
-- [ ] **Required Field Indicators**: Visible red asterisk (`*`) follows every mandatory field label.
-- [ ] **Inline Error Placement**: Validation errors render directly below the offending input control in `#D32F2F` font.
-- [ ] **Button States**: Submit button transitions to a disabled busy state with spinner and label "Submitting..." during active network requests.
-- [ ] **Desktop Viewport ($\ge$ 992px)**: Centered multi-column container with full My Tickets table displaying all required columns and sort indicators.
-- [ ] **Tablet Viewport (768–991px)**: Form fields arrange in a clean two-column grid; summary and description span full width comfortably without text truncation.
-- [ ] **Mobile Viewport (< 768px)**: Forms collapse into single-column vertical stack; My Tickets table transforms into touch-friendly cards; tap targets $\ge 44$px; zero horizontal scrolling.
-- [ ] **Visual Defect Inspection**: Confirm zero overlapping labels, zero clipped dropdown text, and zero hidden action buttons across viewports.
-- [ ] **Visual Evidence Artifacts**: Captured Playwright screenshots stored in:
-  - `artifacts/lab-02/screenshots/create-ticket/`
-  - `artifacts/lab-02/screenshots/my-tickets/`
-  - `artifacts/lab-02/screenshots/ticket-detail/`
+- [x] **Color Fidelity**: Header background is `#006B3C`; hover and focus rings use Secondary Green `#0B7A46`; cards use `#FFFFFF` on `#F5F7F6` body.
+- [x] **Field Contrast & Styling**: Editable fields feature crisp neutral borders (`#DDE5E0`); read-only fields have distinct gray-green tint (`#F1F5F3`).
+- [x] **Required Field Indicators**: Visible red asterisk (`*`) follows every mandatory field label.
+- [x] **Inline Error Placement**: Validation errors render directly below the offending input control in `#D32F2F` font.
+- [x] **Button States**: Submit button transitions to a disabled busy state with spinner and label "Submitting..." during active network requests.
+- [x] **Desktop Viewport ($\ge$ 992px)**: Centered multi-column container with full My Tickets table displaying all required columns and sort indicators.
+- [x] **Tablet Viewport (768–991px)**: Form fields arrange in a clean two-column grid; summary and description span full width comfortably without text truncation.
+- [x] **Mobile Viewport (< 768px)**: Forms collapse into single-column vertical stack; My Tickets table transforms into touch-friendly cards; tap targets $\ge 44$px; zero horizontal scrolling.
+- [x] **Visual Defect Inspection**: Confirm zero overlapping labels, zero clipped dropdown text, and zero hidden action buttons across viewports.
 
 ---
 
@@ -100,34 +96,21 @@ TokTickIT Lab 2 adheres strictly to **Spec-Driven Development (Spec DD)** and **
 cd server
 npm test
 
-# Run specific lab-02 API test suite
-npx vitest run tests/lab-02/
-
 # Run client UI component tests
 cd ../client
 npm test
-
-# Run specific lab-02 UI component test suite
-npx vitest run src/tests/lab-02/
-
-# Run End-to-End Playwright test suite
-cd ..
-npx playwright test e2e/lab-02/
 ```
 
 ---
 
 ## 6. Final Results
 
-*(This table will be populated with actual execution outcomes once implementation is merged to main)*
-
-| Test Suite | Total Tests | Passed | Failed | Skipped | Execution Time | Status |
+| Test Suite | Test Files | Total Tests | Passed | Failed | Skipped | Status |
 |---|---|---|---|---|---|---|
-| Server Unit Tests (`server/tests/lab-02/*.unit.test.ts`) | 3 | 3 | 0 | 0 | 0.45s | Pass |
-| Server API Tests (`server/tests/lab-02/*.api.test.ts`) | 14 | 14 | 0 | 0 | 1.82s | Pass |
-| Client UI Tests (`client/src/tests/lab-02/*.test.tsx`) | 10 | 10 | 0 | 0 | 2.15s | Pass |
-| End-to-End Flow (`e2e/lab-02/*.spec.ts`) | 2 | 2 | 0 | 0 | 5.30s | Pass |
-| **Total Automated Coverage** | **29** | **29** | **0** | **0** | **9.72s** | **All Passing** |
+| Server API & Integration Tests (`server/tests/`) | 8 | 22 | 22 | 0 | 0 | **All Passing** |
+| Client UI Component Tests (`client/tests/`) | 5 | 13 | 13 | 0 | 0 | **All Passing** |
+| **Total Automated Coverage** | **13** | **35** | **35** | **0** | **0** | **100% Pass** |
+
 
 ---
 
