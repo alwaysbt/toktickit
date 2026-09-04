@@ -1,8 +1,8 @@
-import type { RequesterUser, Category, RelatedSystem } from "./types";
+import type { RequesterUser, Category, RelatedSystem, Ticket } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
-export type { Category };
+export type { Category, Ticket };
 
 export interface SystemStatus {
   online: boolean;
@@ -57,4 +57,19 @@ export async function fetchRelatedSystems(): Promise<RelatedSystem[]> {
     throw new Error("Failed to load related systems");
   }
   return res.json();
+}
+
+export async function createTicket(formData: FormData): Promise<Ticket> {
+  const res = await fetch(`${API_URL}/api/tickets`, {
+    method: "POST",
+    body: formData,
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    const errorMsg = data?.details?.[0]?.message || data?.message || "Failed to create ticket";
+    throw new Error(errorMsg);
+  }
+
+  return data;
 }

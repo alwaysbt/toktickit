@@ -4,6 +4,7 @@ import type { Category } from "./api";
 import { RequesterProvider, useRequester } from "./context/RequesterContext";
 import { Header } from "./components/Header";
 import { RequesterSelectorModal } from "./components/RequesterSelectorModal";
+import { CreateTicketForm } from "./components/CreateTicketForm";
 
 type UiState = "idle" | "loading" | "success" | "error";
 type TabType = "my-tickets" | "create-ticket" | "system-check";
@@ -37,7 +38,7 @@ function MainContent() {
       <RequesterSelectorModal />
 
       <main className="container flex-grow-1 pb-5">
-        {/* Tab 1: My Tickets View */}
+        {/* Tab 1: My Tickets View (Placeholder for Issue 4) */}
         {activeTab === "my-tickets" && (
           <div>
             <div className="d-flex flex-wrap align-items-center justify-content-between mb-4">
@@ -63,8 +64,17 @@ function MainContent() {
                   </h4>
                   <p className="text-muted" style={{ maxWidth: 450, margin: "0 auto" }}>
                     Active Requester: <strong>{currentRequester.name}</strong> ({currentRequester.department}).
-                    Tickets for this requester will appear here once ticket creation (Issue 3 & 4) is implemented.
+                    Tickets for this requester will appear here once My Tickets dashboard (Issue 4) is implemented.
                   </p>
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      className="btn btn-zg-primary px-4"
+                      onClick={() => setActiveTab("create-ticket")}
+                    >
+                      Create Your First Ticket &rarr;
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : (
@@ -82,23 +92,12 @@ function MainContent() {
           </div>
         )}
 
-        {/* Tab 2: Create Ticket View */}
+        {/* Tab 2: Create Ticket View (Issue 3: Create Ticket Form) */}
         {activeTab === "create-ticket" && (
-          <div style={{ maxWidth: 860, margin: "0 auto" }}>
-            <div className="mb-4">
-              <h1 className="h3 mb-1 text-dark fw-bold">Create IT Support Ticket</h1>
-              <p className="text-muted mb-0">Describe your technical issue or service request.</p>
-            </div>
-            <div className="zg-card p-4 text-center">
-              <div className="py-4">
-                <div className="fs-1 mb-2">🎫</div>
-                <h5 className="fw-semibold text-dark">Ticket Submission Form</h5>
-                <p className="text-muted" style={{ maxWidth: 480, margin: "0 auto" }}>
-                  The 2-column Zen Green ticket creation form with file attachments will be activated in Issue 3.
-                </p>
-              </div>
-            </div>
-          </div>
+          <CreateTicketForm
+            onSuccess={() => {}}
+            onCancel={() => setActiveTab("my-tickets")}
+          />
         )}
 
         {/* Tab 3: System Status (Lab 1 Smoke Test) */}
@@ -179,7 +178,8 @@ function MainContent() {
 
             {state === "error" && (
               <div className="alert alert-danger py-2 px-3 mb-0 small">
-                <strong>System Status: Offline</strong> &mdash; {errorMsg}
+                <strong>System Status: Offline</strong>
+                <div>{errorMsg}</div>
               </div>
             )}
           </div>
