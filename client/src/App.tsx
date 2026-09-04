@@ -1,14 +1,30 @@
 import { useState } from "react";
 import * as api from "./api";
 import type { Category } from "./api";
+import { RequesterProvider, useRequester } from "./context/RequesterContext";
+import { Header } from "./components/Header";
+import { RequesterSelectorModal } from "./components/RequesterSelectorModal";
+import { CreateTicketForm } from "./components/CreateTicketForm";
+import { MyTicketsDashboard } from "./components/MyTicketsDashboard";
+import { RequesterTicketDetail } from "./components/RequesterTicketDetail";
 
-// UI states: idle, loading, success, error.
 type UiState = "idle" | "loading" | "success" | "error";
+type TabType = "my-tickets" | "create-ticket" | "system-check";
 
-export default function App() {
+function MainContent() {
+  const { currentRequester, openSelector } = useRequester();
+  const [activeTab, setActiveTab] = useState<TabType>("my-tickets");
+  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
+
+  // Lab 1 smoke check state
   const [state, setState] = useState<UiState>("idle");
   const [categories, setCategories] = useState<Category[]>([]);
   const [errorMsg, setErrorMsg] = useState<string>("");
+
+  const handleTabChange = (tab: TabType) => {
+    setActiveTab(tab);
+    setSelectedTicketId(null);
+  };
 
   async function handleCheck() {
     setState("loading");
@@ -25,50 +41,132 @@ export default function App() {
   }
 
   return (
-    <div className="container py-5" style={{ maxWidth: 640 }}>
-      <h1 className="h3 mb-4">
-        TokTickIT <span className="text-secondary fw-normal">IT Service Desk</span>
-      </h1>
+    <div className="min-vh-100 d-flex flex-column">
+      <Header activeTab={activeTab} onTabChange={handleTabChange} />
+      <RequesterSelectorModal />
 
-      <button
-        className="btn btn-success mb-3"
-        onClick={handleCheck}
-        disabled={state === "loading"}
-      >
-        {state === "loading" ? "loading..." : "Check System"}
-      </button>
+      <main className="container flex-grow-1 pb-5">
+        {/* Tab 1: My Tickets View or Ticket Details (Issue 4 & Issue 5) */}
+        {activeTab === "my-tickets" && (
+          selectedTicketId !== null ? (
+            <RequesterTicketDetail
+              ticketId={selectedTicketId}
+              onBack={() => setSelectedTicketId(null)}
+            />
+          ) : (
+            <MyTicketsDashboard
+              onCreateTicket={() => {
+                setActiveTab("create-ticket");
+                setSelectedTicketId(null);
+              }}
+              onSelectTicket={(id) => {
+                setSelectedTicketId(id);
+              }}
+            />
+          )
+        )}
 
-      {state === "success" && (
-        <div className="mt-3">
-          <p className="mb-3">System Status: Online</p>
-          <p className="fw-semibold mb-2">Supported Request Categories:</p>
-          <div className="table-responsive">
-            <table className="table table-bordered table-striped align-middle mb-0">
-              <thead className="table-light">
-                <tr>
-                  <th scope="col" style={{ width: "60px" }} className="text-center">#</th>
-                  <th scope="col">Category Name</th>
-                </tr>
-              </thead>
-              <tbody>
-                {categories.map((cat, index) => (
-                  <tr key={cat.id}>
-                    <td className="text-center fw-bold">{index + 1}</td>
-                    <td>{cat.name}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {/* Tab 2: Create Ticket View (Issue 3: Create Ticket Form) */}
+        {activeTab === "create-ticket" && (
+          <CreateTicketForm
+            onSuccess={() => {}}
+            onCancel={() => setActiveTab("my-tickets")}
+          />
+        )}
+
+        {/* Tab 3: System Status (Lab 1 Smoke Test) */}
+        {activeTab === "system-check" && (
+          <div className="zg-card p-4" style={{ maxWidth: 640, margin: "0 auto" }}>
+            <h1 className="h3 mb-4">
+              TokTickIT <span className="text-secondary fw-normal">IT Service Desk</span>
+            </h1>
+
+            <button
+              className="btn btn-success mb-3"
+              onClick={handleCheck}
+              disabled={state === "loading"}
+            >
+              {state === "loading" ? "loading..." : "Check System"}
+            </button>
+
+            {state === "success" && (
+              <div className="mt-3">
+                <p className="mb-3">System Status: Online</p>
+                <p className="fw-semibold mb-2">Supported Request Categories:</p>
+                <div className="table-responsive">
+                  <table className="table table-bordered table-striped align-middle mb-0">
+                    <thead className="table-light">
+                      <tr>
+                        <th scope="col" style={{ width: "60px" }} className="text-center">#</th>
+                        <th scope="col">Category Name</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {categories.map((cat, index) => (
+                        <tr key={cat.id}>
+                          <td className="text-center fw-bold">{index + 1}</td>
+                          <td>{cat.name}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {state === "error" && (
+              <div className="mt-3">
+                <p className="mb-1">System Status: Offline</p>
+                <p className="text-muted">{errorMsg}</p>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        )}
 
-      {state === "error" && (
-        <div className="mt-3">
-          <p className="mb-1">System Status: Offline</p>
-          <p className="text-muted">{errorMsg}</p>
-        </div>
-      )}
+        {/* Footer System Checker section for Lab 1 backward-compatibility */}
+        {activeTab !== "system-check" && (
+          <div className="mt-5 pt-4 border-top">
+            <div className="d-flex align-items-center justify-content-between mb-3">
+              <span className="text-muted small">Lab 1 Service Health Check</span>
+              <button
+                className="btn btn-sm btn-outline-success"
+                onClick={handleCheck}
+                disabled={state === "loading"}
+              >
+                {state === "loading" ? "loading..." : "Check System"}
+              </button>
+            </div>
+
+            {state === "success" && (
+              <div className="alert alert-success py-2 px-3 mb-0 small">
+                <strong>System Status: Online</strong>
+                <div className="mt-1 d-flex flex-wrap gap-1">
+                  {categories.map((c) => (
+                    <span key={c.id} className="badge bg-light text-success border">
+                      {c.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {state === "error" && (
+              <div className="alert alert-danger py-2 px-3 mb-0 small">
+                <strong>System Status: Offline</strong>
+                <div>{errorMsg}</div>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <RequesterProvider>
+      <MainContent />
+    </RequesterProvider>
   );
 }
