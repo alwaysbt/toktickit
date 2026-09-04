@@ -1,5 +1,7 @@
 import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
+import path from "path";
+import fs from "fs";
 import { getPrisma } from "./prisma.js";
 import { generateTicketNumber } from "./utils/ticketNumber.js";
 import { upload } from "./middleware/upload.js";
@@ -77,7 +79,7 @@ app.get("/api/requesters", async (req: Request, res: Response) => {
 });
 
 // ---------------------------------------------------------------------------
-// Tickets (Issue 3 & 4)
+// Tickets (Issue 3, 4, 5)
 // ---------------------------------------------------------------------------
 const VALID_PRIORITIES: Priority[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
 
@@ -359,6 +361,227 @@ app.get("/api/tickets", async (req: Request, res: Response) => {
   } catch (err) {
     console.error("Error fetching tickets:", err);
     return res.status(500).json({ error: "Internal Server Error", message: "Failed to fetch tickets" });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Ticket Detail & Ownership Protection (Issue 5: GET /api/tickets/:id)
+// ---------------------------------------------------------------------------
+app.get("/api/tickets/:id", async (req: Request, res: Response) => {
+  try {
+    const ticketId = Number(req.params.id);
+    const rawRequesterId = req.query.requesterId || req.headers["x-requester-id"];
+    const requesterId = Number(rawRequesterId);
+
+    if (isNaN(ticketId)) {
+      return res.status(400).json({ error: "Bad Request", message: "Invalid ticket ID" });
+    }
+
+    if (!rawRequesterId || isNaN(requesterId)) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "requesterId query parameter or X-Requester-Id header is required",
+      });
+    }
+
+    const prisma = getPrisma();
+    const ticket = await prisma.ticket.findUnique({
+      where: { id: ticketId },
+      include: {
+        category: { select: { id: true, name: true } },
+        relatedSystem: { select: { id: true, name: true, description: true } },
+        requester: { select: { id: true, name: true, email: true, department: true } },
+        attachments: {
+          orderBy: { createdAt: "asc" },
+        },
+      },
+    });
+
+    if (!ticket) {
+      return res.status(404).json({ error: "Not Found", message: "Ticket not found" });
+    }
+
+    // Strict Cross-Requester Ownership Check (BR-12 / AC-10)
+    if (ticket.requesterId !== requesterId) {
+      return res.status(403).json({
+        error: "Forbidden",
+        message: "Access denied. You do not have permission to view tickets owned by another requester.",
+      });
+    }
+
+    return res.status(200).json(ticket);
+  } catch (err) {
+    console.error("Error fetching ticket detail:", err);
+    return res.status(500).json({ error: "Internal Server Error", message: "Failed to fetch ticket detail" });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Attachment Management (Issue 5: Upload, Download & Soft Removal)
+// ---------------------------------------------------------------------------
+
+// POST /api/tickets/:id/attachments - Add Attachment to Existing Ticket
+app.post(
+  "/api/tickets/:id/attachments",
+  (req: Request, res: Response, next: NextFunction) => {
+    upload.single("file")(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({
+          error: "Attachment Upload Error",
+          message: err.message,
+        });
+      }
+      next();
+    });
+  },
+  async (req: Request, res: Response) => {
+    try {
+      const ticketId = Number(req.params.id);
+      const rawRequesterId = req.body.requesterId || req.query.requesterId || req.headers["x-requester-id"];
+      const requesterId = Number(rawRequesterId);
+
+      if (isNaN(ticketId)) {
+        return res.status(400).json({ error: "Bad Request", message: "Invalid ticket ID" });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ error: "Bad Request", message: "No file uploaded" });
+      }
+
+      const prisma = getPrisma();
+      const ticket = await prisma.ticket.findUnique({
+        where: { id: ticketId },
+        include: { attachments: { where: { isRemoved: false } } },
+      });
+
+      if (!ticket) {
+        return res.status(404).json({ error: "Not Found", message: "Ticket not found" });
+      }
+
+      if (ticket.requesterId !== requesterId) {
+        return res.status(403).json({ error: "Forbidden", message: "Access denied" });
+      }
+
+      if (ticket.attachments.length >= 5) {
+        return res.status(400).json({
+          error: "Limit Exceeded",
+          message: "Maximum limit of 5 active attachments per ticket reached",
+        });
+      }
+
+      const attachment = await prisma.attachment.create({
+        data: {
+          ticketId,
+          originalName: req.file.originalname,
+          storedName: req.file.filename,
+          mimeType: req.file.mimetype,
+          sizeBytes: req.file.size,
+          isRemoved: false,
+        },
+      });
+
+      return res.status(201).json(attachment);
+    } catch (err) {
+      console.error("Error uploading attachment:", err);
+      return res.status(500).json({ error: "Internal Server Error", message: "Failed to upload attachment" });
+    }
+  }
+);
+
+// GET /api/attachments/:id/download - Download Attachment (Blocked if soft-removed)
+app.get("/api/attachments/:id/download", async (req: Request, res: Response) => {
+  try {
+    const attachmentId = Number(req.params.id);
+    const rawRequesterId = req.query.requesterId || req.headers["x-requester-id"];
+    const requesterId = Number(rawRequesterId);
+
+    if (isNaN(attachmentId)) {
+      return res.status(400).json({ error: "Bad Request", message: "Invalid attachment ID" });
+    }
+
+    const prisma = getPrisma();
+    const attachment = await prisma.attachment.findUnique({
+      where: { id: attachmentId },
+      include: { ticket: true },
+    });
+
+    if (!attachment) {
+      return res.status(404).json({ error: "Not Found", message: "Attachment not found" });
+    }
+
+    if (attachment.ticket.requesterId !== requesterId) {
+      return res.status(403).json({ error: "Forbidden", message: "Access denied" });
+    }
+
+    // Block Download if Soft-Removed (BR-11 / AC-09)
+    if (attachment.isRemoved) {
+      return res.status(410).json({
+        error: "Gone",
+        message: "This attachment was removed and is no longer available for download.",
+      });
+    }
+
+    const uploadDir = path.resolve(process.cwd(), "uploads", "attachments");
+    const filePath = path.join(uploadDir, attachment.storedName);
+
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: "Not Found", message: "Attachment file missing from storage" });
+    }
+
+    return res.download(filePath, attachment.originalName);
+  } catch (err) {
+    console.error("Error downloading attachment:", err);
+    return res.status(500).json({ error: "Internal Server Error", message: "Failed to download attachment" });
+  }
+});
+
+// PATCH /api/attachments/:id/remove - Soft-Remove Attachment with Mandatory Reason
+app.patch("/api/attachments/:id/remove", async (req: Request, res: Response) => {
+  try {
+    const attachmentId = Number(req.params.id);
+    const rawRequesterId = req.body.requesterId || req.headers["x-requester-id"];
+    const requesterId = Number(rawRequesterId);
+    const removalReason = typeof req.body.removalReason === "string" ? req.body.removalReason.trim() : "";
+
+    if (isNaN(attachmentId)) {
+      return res.status(400).json({ error: "Bad Request", message: "Invalid attachment ID" });
+    }
+
+    if (!removalReason || removalReason.length < 3 || removalReason.length > 255) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "A valid removal reason (3–255 characters) is mandatory to remove an attachment.",
+      });
+    }
+
+    const prisma = getPrisma();
+    const attachment = await prisma.attachment.findUnique({
+      where: { id: attachmentId },
+      include: { ticket: true },
+    });
+
+    if (!attachment) {
+      return res.status(404).json({ error: "Not Found", message: "Attachment not found" });
+    }
+
+    if (attachment.ticket.requesterId !== requesterId) {
+      return res.status(403).json({ error: "Forbidden", message: "Access denied" });
+    }
+
+    // Soft-remove in database
+    const updated = await prisma.attachment.update({
+      where: { id: attachmentId },
+      data: {
+        isRemoved: true,
+        removalReason,
+        removedAt: new Date(),
+      },
+    });
+
+    return res.status(200).json(updated);
+  } catch (err) {
+    console.error("Error removing attachment:", err);
+    return res.status(500).json({ error: "Internal Server Error", message: "Failed to remove attachment" });
   }
 });
 

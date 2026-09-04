@@ -1,8 +1,8 @@
-import type { RequesterUser, Category, RelatedSystem, Ticket, Priority } from "./types";
+import type { RequesterUser, Category, RelatedSystem, Ticket, Priority, Attachment } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
-export type { Category, Ticket, Priority };
+export type { Category, Ticket, Priority, Attachment };
 
 export interface SystemStatus {
   online: boolean;
@@ -117,3 +117,57 @@ export async function fetchTickets(params: TicketQueryParams): Promise<Paginated
 
   return res.json();
 }
+
+export async function fetchTicketDetail(id: number, requesterId: number): Promise<Ticket> {
+  const res = await fetch(`${API_URL}/api/tickets/${id}?requesterId=${requesterId}`);
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || `Failed to load ticket details (HTTP ${res.status})`);
+  }
+  return res.json();
+}
+
+export async function uploadAttachment(ticketId: number, requesterId: number, file: File): Promise<Attachment> {
+  const formData = new FormData();
+  formData.append("requesterId", String(requesterId));
+  formData.append("file", file);
+
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/attachments`, {
+    method: "POST",
+    body: formData,
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Failed to upload attachment");
+  }
+  return data;
+}
+
+export async function removeAttachment(
+  attachmentId: number,
+  requesterId: number,
+  removalReason: string
+): Promise<Attachment> {
+  const res = await fetch(`${API_URL}/api/attachments/${attachmentId}/remove`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      requesterId,
+      removalReason,
+    }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Failed to remove attachment");
+  }
+  return data;
+}
+
+export function getAttachmentDownloadUrl(attachmentId: number, requesterId: number): string {
+  return `${API_URL}/api/attachments/${attachmentId}/download?requesterId=${requesterId}`;
+}
+
