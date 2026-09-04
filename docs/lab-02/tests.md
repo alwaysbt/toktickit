@@ -23,7 +23,7 @@ TokTickIT Lab 2 adheres strictly to **Spec-Driven Development (Spec DD)** and **
 | **API-04** | API | FR-07, BR-09, AC-08, AC-09 | Upload file $> 5$ MB or invalid MIME (e.g. `.exe`) | 400 Bad Request / 413 / 415; file rejected | `server/tests/lab-02/attachments.api.test.ts` | Pass |
 | **API-05** | API | FR-07, BR-10, AC-10 | Upload 6th active attachment to ticket with 5 active files | 409 Conflict; prevents exceeding 5 active files | `server/tests/lab-02/attachments.api.test.ts` | Pass |
 | **API-06** | API | FR-08, BR-13, AC-11 | Data isolation: list tickets for Requester A vs Requester B | 200 OK; returns only owned tickets, zero cross-requester leaks | `server/tests/lab-02/my-tickets.api.test.ts` | Pass |
-| **API-07** | API | FR-09, BR-16, AC-12, AC-13 | Filter tickets by search keyword, category, and status | 200 OK; returns filtered subset matching all conditions | `server/tests/lab-02/my-tickets.api.test.ts` | Pass |
+| **API-07** | API | FR-09, BR-17, AC-12, AC-13 | Filter tickets by search keyword, category, and status | 200 OK; returns filtered subset matching all conditions | `server/tests/lab-02/my-tickets.api.test.ts` | Pass |
 | **API-08** | API | FR-10, BR-17, AC-14 | Paginate ticket list with page & pageSize | 200 OK; returns correct slice and pagination metadata | `server/tests/lab-02/my-tickets.api.test.ts` | Pass |
 | **API-09** | API | FR-12, AC-16 | Fetch owned ticket detail (`GET /api/tickets/:id`) | 200 OK; includes full ticket data, categories, attachments | `server/tests/lab-02/ticket-detail.api.test.ts` | Pass |
 | **API-10** | API | FR-15, BR-13, AC-20 | Fetch ticket detail owned by another requester | 403 Forbidden; blocks cross-requester inspection | `server/tests/lab-02/ticket-detail.api.test.ts` | Pass |

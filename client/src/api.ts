@@ -1,8 +1,8 @@
-import type { RequesterUser, Category, RelatedSystem, Ticket } from "./types";
+import type { RequesterUser, Category, RelatedSystem, Ticket, Priority } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
-export type { Category, Ticket };
+export type { Category, Ticket, Priority };
 
 export interface SystemStatus {
   online: boolean;
@@ -12,6 +12,28 @@ export interface SystemStatus {
 export interface HealthResponse {
   status: string;
   service: string;
+}
+
+export interface PaginatedTickets {
+  data: Ticket[];
+  pagination: {
+    total: number;
+    page: number;
+    pageSize: number;
+    totalPages: number;
+  };
+}
+
+export interface TicketQueryParams {
+  requesterId: number;
+  search?: string;
+  categoryId?: number;
+  requestedPriority?: string;
+  currentStatus?: string;
+  page?: number;
+  pageSize?: number;
+  sortBy?: string;
+  sortOrder?: "asc" | "desc";
 }
 
 export async function checkHealth(): Promise<HealthResponse> {
@@ -72,4 +94,26 @@ export async function createTicket(formData: FormData): Promise<Ticket> {
   }
 
   return data;
+}
+
+export async function fetchTickets(params: TicketQueryParams): Promise<PaginatedTickets> {
+  const query = new URLSearchParams();
+  query.append("requesterId", String(params.requesterId));
+
+  if (params.search) query.append("search", params.search);
+  if (params.categoryId) query.append("categoryId", String(params.categoryId));
+  if (params.requestedPriority) query.append("requestedPriority", params.requestedPriority);
+  if (params.currentStatus) query.append("currentStatus", params.currentStatus);
+  if (params.page) query.append("page", String(params.page));
+  if (params.pageSize) query.append("pageSize", String(params.pageSize));
+  if (params.sortBy) query.append("sortBy", params.sortBy);
+  if (params.sortOrder) query.append("sortOrder", params.sortOrder);
+
+  const res = await fetch(`${API_URL}/api/tickets?${query.toString()}`);
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to load tickets");
+  }
+
+  return res.json();
 }

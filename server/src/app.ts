@@ -3,7 +3,7 @@ import cors from "cors";
 import { getPrisma } from "./prisma.js";
 import { generateTicketNumber } from "./utils/ticketNumber.js";
 import { upload } from "./middleware/upload.js";
-import type { Priority } from "@prisma/client";
+import type { Priority, Prisma } from "@prisma/client";
 
 export const app = express();
 
@@ -77,10 +77,11 @@ app.get("/api/requesters", async (req: Request, res: Response) => {
 });
 
 // ---------------------------------------------------------------------------
-// Tickets (Issue 3: Create Ticket)
+// Tickets (Issue 3 & 4)
 // ---------------------------------------------------------------------------
 const VALID_PRIORITIES: Priority[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
 
+// POST /api/tickets - Create Ticket
 app.post(
   "/api/tickets",
   (req: Request, res: Response, next: NextFunction) => {
@@ -236,5 +237,129 @@ app.post(
     }
   }
 );
+
+// GET /api/tickets - Query Paginated Tickets for Selected Requester (Issue 4)
+app.get("/api/tickets", async (req: Request, res: Response) => {
+  try {
+    const rawRequesterId = req.query.requesterId || req.headers["x-requester-id"];
+    const requesterId = Number(rawRequesterId);
+
+    if (!rawRequesterId || isNaN(requesterId)) {
+      return res.status(400).json({
+        error: "Bad Request",
+        message: "requesterId query parameter or X-Requester-Id header is required",
+      });
+    }
+
+    const prisma = getPrisma();
+
+    // Verify requester exists
+    const requester = await prisma.requesterUser.findUnique({
+      where: { id: requesterId },
+    });
+    if (!requester) {
+      return res.status(404).json({
+        error: "Not Found",
+        message: "Requester not found",
+      });
+    }
+
+    // Build filter conditions
+    const where: Prisma.TicketWhereInput = {
+      requesterId,
+    };
+
+    // Search by summary or ticket number
+    if (typeof req.query.search === "string" && req.query.search.trim()) {
+      const searchTerm = req.query.search.trim();
+      where.OR = [
+        { ticketNumber: { contains: searchTerm, mode: "insensitive" } },
+        { summary: { contains: searchTerm, mode: "insensitive" } },
+      ];
+    }
+
+    // Filter by Category
+    if (req.query.categoryId) {
+      const catId = Number(req.query.categoryId);
+      if (!isNaN(catId)) {
+        where.categoryId = catId;
+      }
+    }
+
+    // Filter by Priority
+    if (req.query.requestedPriority && typeof req.query.requestedPriority === "string") {
+      const p = req.query.requestedPriority.toUpperCase();
+      if (VALID_PRIORITIES.includes(p as Priority)) {
+        where.requestedPriority = p as Priority;
+      }
+    }
+
+    // Filter by Status
+    if (req.query.currentStatus && typeof req.query.currentStatus === "string") {
+      where.currentStatus = req.query.currentStatus;
+    }
+
+    // Pagination params
+    const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
+    const pageSize = Math.min(50, Math.max(1, parseInt(req.query.pageSize as string, 10) || 10));
+    const skip = (page - 1) * pageSize;
+
+    // Sorting params
+    const sortBy = (req.query.sortBy as string) || "createdAt";
+    const sortOrder = (req.query.sortOrder as string)?.toLowerCase() === "asc" ? "asc" : "desc";
+
+    const allowedSortFields = ["createdAt", "updatedAt", "ticketNumber", "requestedPriority", "currentStatus"];
+    const orderByField = allowedSortFields.includes(sortBy) ? sortBy : "createdAt";
+
+    // Query data and total count concurrently
+    const [total, tickets] = await Promise.all([
+      prisma.ticket.count({ where }),
+      prisma.ticket.findMany({
+        where,
+        skip,
+        take: pageSize,
+        orderBy: { [orderByField]: sortOrder },
+        include: {
+          category: { select: { id: true, name: true } },
+          relatedSystem: { select: { id: true, name: true, description: true } },
+          attachments: {
+            where: { isRemoved: false },
+            select: { id: true },
+          },
+        },
+      }),
+    ]);
+
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+    const formattedTickets = tickets.map((t) => ({
+      id: t.id,
+      ticketNumber: t.ticketNumber,
+      requesterId: t.requesterId,
+      summary: t.summary,
+      description: t.description,
+      requestedPriority: t.requestedPriority,
+      currentStatus: t.currentStatus,
+      category: t.category,
+      relatedSystem: t.relatedSystem,
+      attachmentCount: t.attachments.length,
+      createdAt: t.createdAt.toISOString(),
+      updatedAt: t.updatedAt.toISOString(),
+    }));
+
+    return res.status(200).json({
+      data: formattedTickets,
+      pagination: {
+        total,
+        page,
+        pageSize,
+        totalPages,
+      },
+    });
+  } catch (err) {
+    console.error("Error fetching tickets:", err);
+    return res.status(500).json({ error: "Internal Server Error", message: "Failed to fetch tickets" });
+  }
+});
 
 export default app;

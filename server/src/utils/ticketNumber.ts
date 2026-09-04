@@ -5,18 +5,19 @@ import { getPrisma } from "../prisma.js";
  * Format: TKT-YYYY-XXXXXX (e.g., TKT-2026-000001)
  */
 export async function generateTicketNumber(): Promise<string> {
+  const prisma = getPrisma();
   const currentYear = new Date().getFullYear();
   const yearPrefix = `TKT-${currentYear}-`;
 
-  // Find the highest ticket number created in the current year
-  const lastTicket = await getPrisma().ticket.findFirst({
+  // Find the highest ticket number lexicographically created in the current year
+  const lastTicket = await prisma.ticket.findFirst({
     where: {
       ticketNumber: {
         startsWith: yearPrefix,
       },
     },
     orderBy: {
-      id: "desc",
+      ticketNumber: "desc",
     },
     select: {
       ticketNumber: true,
@@ -34,6 +35,16 @@ export async function generateTicketNumber(): Promise<string> {
     }
   }
 
-  const paddedSequence = String(nextSequence).padStart(6, "0");
-  return `${yearPrefix}${paddedSequence}`;
+  // Ensure loop guarantees uniqueness even in concurrent or mixed seed environments
+  while (true) {
+    const candidate = `${yearPrefix}${String(nextSequence).padStart(6, "0")}`;
+    const exists = await prisma.ticket.findUnique({
+      where: { ticketNumber: candidate },
+      select: { id: true },
+    });
+    if (!exists) {
+      return candidate;
+    }
+    nextSequence++;
+  }
 }
