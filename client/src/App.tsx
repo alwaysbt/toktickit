@@ -6,6 +6,7 @@ import { Header } from "./components/Header";
 import { RequesterSelectorModal } from "./components/RequesterSelectorModal";
 import { CreateTicketForm } from "./components/CreateTicketForm";
 import { MyTicketsDashboard } from "./components/MyTicketsDashboard";
+import { RequesterTicketDetail } from "./components/RequesterTicketDetail";
 
 type UiState = "idle" | "loading" | "success" | "error";
 type TabType = "my-tickets" | "create-ticket" | "system-check";
@@ -13,11 +14,17 @@ type TabType = "my-tickets" | "create-ticket" | "system-check";
 function MainContent() {
   const { currentRequester, openSelector } = useRequester();
   const [activeTab, setActiveTab] = useState<TabType>("my-tickets");
+  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
 
   // Lab 1 smoke check state
   const [state, setState] = useState<UiState>("idle");
   const [categories, setCategories] = useState<Category[]>([]);
   const [errorMsg, setErrorMsg] = useState<string>("");
+
+  const handleTabChange = (tab: TabType) => {
+    setActiveTab(tab);
+    setSelectedTicketId(null);
+  };
 
   async function handleCheck() {
     setState("loading");
@@ -35,18 +42,28 @@ function MainContent() {
 
   return (
     <div className="min-vh-100 d-flex flex-column">
-      <Header activeTab={activeTab} onTabChange={setActiveTab} />
+      <Header activeTab={activeTab} onTabChange={handleTabChange} />
       <RequesterSelectorModal />
 
       <main className="container flex-grow-1 pb-5">
-        {/* Tab 1: My Tickets View (Issue 4: My Tickets Dashboard) */}
+        {/* Tab 1: My Tickets View or Ticket Details (Issue 4 & Issue 5) */}
         {activeTab === "my-tickets" && (
-          <MyTicketsDashboard
-            onCreateTicket={() => setActiveTab("create-ticket")}
-            onSelectTicket={(id) => {
-              console.log("Selected ticket:", id);
-            }}
-          />
+          selectedTicketId !== null ? (
+            <RequesterTicketDetail
+              ticketId={selectedTicketId}
+              onBack={() => setSelectedTicketId(null)}
+            />
+          ) : (
+            <MyTicketsDashboard
+              onCreateTicket={() => {
+                setActiveTab("create-ticket");
+                setSelectedTicketId(null);
+              }}
+              onSelectTicket={(id) => {
+                setSelectedTicketId(id);
+              }}
+            />
+          )
         )}
 
         {/* Tab 2: Create Ticket View (Issue 3: Create Ticket Form) */}
