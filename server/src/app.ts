@@ -34,4 +34,40 @@ app.get("/api/categories", async (_req: Request, res: Response) => {
   }
 });
 
+app.get("/api/related-systems", async (_req: Request, res: Response) => {
+  try {
+    const systems = await getPrisma().relatedSystem.findMany({
+      where: { isActive: true },
+      select: { id: true, name: true, description: true, isActive: true },
+      orderBy: { id: "asc" },
+    });
+    res.status(200).json(systems);
+  } catch (err) {
+    console.error("Error fetching related systems:", err);
+    res.status(500).json({ error: "Failed to fetch related systems" });
+  }
+});
+
+app.get("/api/requesters", async (req: Request, res: Response) => {
+  try {
+    const activeOnly = req.query.activeOnly !== "false";
+    const whereClause = activeOnly ? { isActive: true } : {};
+    const requesters = await getPrisma().requesterUser.findMany({
+      where: whereClause,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        department: true,
+        isActive: true,
+      },
+      orderBy: { id: "asc" },
+    });
+    res.status(200).json(requesters);
+  } catch (err) {
+    console.error("Error fetching requesters:", err);
+    res.status(500).json({ error: "Failed to fetch requesters" });
+  }
+});
+
 export default app;
