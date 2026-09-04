@@ -5,6 +5,7 @@ import { RequesterProvider, useRequester } from "./context/RequesterContext";
 import { Header } from "./components/Header";
 import { RequesterSelectorModal } from "./components/RequesterSelectorModal";
 import { CreateTicketForm } from "./components/CreateTicketForm";
+import { MyTicketsDashboard } from "./components/MyTicketsDashboard";
 
 type UiState = "idle" | "loading" | "success" | "error";
 type TabType = "my-tickets" | "create-ticket" | "system-check";
@@ -38,58 +39,14 @@ function MainContent() {
       <RequesterSelectorModal />
 
       <main className="container flex-grow-1 pb-5">
-        {/* Tab 1: My Tickets View (Placeholder for Issue 4) */}
+        {/* Tab 1: My Tickets View (Issue 4: My Tickets Dashboard) */}
         {activeTab === "my-tickets" && (
-          <div>
-            <div className="d-flex flex-wrap align-items-center justify-content-between mb-4">
-              <div>
-                <h1 className="h3 mb-1 text-dark fw-bold">My Tickets</h1>
-                <p className="text-muted mb-0">View and track all of your support requests.</p>
-              </div>
-              <button
-                type="button"
-                className="btn btn-zg-primary shadow-sm"
-                onClick={() => setActiveTab("create-ticket")}
-              >
-                + Create Ticket
-              </button>
-            </div>
-
-            {currentRequester ? (
-              <div className="zg-card p-4 text-center">
-                <div className="py-4">
-                  <div className="fs-1 mb-2">📋</div>
-                  <h4 className="fw-semibold text-dark mb-1">
-                    Welcome to TokTickIT Service Desk
-                  </h4>
-                  <p className="text-muted" style={{ maxWidth: 450, margin: "0 auto" }}>
-                    Active Requester: <strong>{currentRequester.name}</strong> ({currentRequester.department}).
-                    Tickets for this requester will appear here once My Tickets dashboard (Issue 4) is implemented.
-                  </p>
-                  <div className="mt-3">
-                    <button
-                      type="button"
-                      className="btn btn-zg-primary px-4"
-                      onClick={() => setActiveTab("create-ticket")}
-                    >
-                      Create Your First Ticket &rarr;
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="zg-card p-4 text-center">
-                <p className="text-muted mb-3">No requester selected.</p>
-                <button
-                  type="button"
-                  className="btn btn-zg-primary"
-                  onClick={openSelector}
-                >
-                  Choose Requester
-                </button>
-              </div>
-            )}
-          </div>
+          <MyTicketsDashboard
+            onCreateTicket={() => setActiveTab("create-ticket")}
+            onSelectTicket={(id) => {
+              console.log("Selected ticket:", id);
+            }}
+          />
         )}
 
         {/* Tab 2: Create Ticket View (Issue 3: Create Ticket Form) */}
