@@ -1,0 +1,186 @@
+:root {
+  --zg-primary-green: #006B3C;
+  --zg-secondary-green: #0B7A46;
+  --zg-pale-green: #EAF6EF;
+  --zg-page-bg: #F5F7F6;
+  --zg-surface: #FFFFFF;
+  --zg-border-neutral: #DDE5E0;
+  --zg-text-primary: #1C2D24;
+  --zg-text-secondary: #5F7367;
+  --zg-read-only-bg: #F1F5F3;
+  --zg-error: #D32F2F;
+  --zg-warning: #E65100;
+  --zg-info: #0277BD;
+  --zg-success: #2E7D32;
+}
+
+body {
+  background-color: var(--zg-page-bg);
+  color: var(--zg-text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+/* Zen Green Header */
+.zg-header {
+  background-color: var(--zg-primary-green);
+  color: #ffffff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.zg-header .nav-link {
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 500;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.zg-header .nav-link:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.zg-header .nav-link.active {
+  color: #ffffff;
+  background-color: var(--zg-secondary-green);
+}
+
+/* Zen Green Cards & Surfaces */
+.zg-card {
+  background-color: var(--zg-surface);
+  border: 1px solid var(--zg-border-neutral);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+/* Zen Green Form Inputs */
+.zg-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--zg-text-primary);
+  margin-bottom: 0.35rem;
+}
+
+.zg-required {
+  color: var(--zg-error);
+  margin-left: 2px;
+}
+
+.zg-input {
+  border: 1px solid var(--zg-border-neutral);
+  border-radius: 4px;
+  color: var(--zg-text-primary);
+}
+
+.zg-input:focus {
+  border-color: var(--zg-secondary-green);
+  box-shadow: 0 0 0 3px rgba(11, 122, 70, 0.18);
+  outline: none;
+}
+
+.zg-input.is-invalid {
+  border-color: var(--zg-error);
+}
+
+.zg-input-readonly {
+  background-color: var(--zg-read-only-bg) !important;
+  color: var(--zg-text-primary);
+  border-color: var(--zg-border-neutral);
+}
+
+.zg-error-feedback {
+  color: var(--zg-error);
+  font-size: 0.8125rem;
+  margin-top: 0.25rem;
+}
+
+/* Zen Green Buttons */
+.btn-zg-primary {
+  background-color: var(--zg-primary-green);
+  border-color: var(--zg-primary-green);
+  color: #ffffff;
+  font-weight: 500;
+  border-radius: 4px;
+}
+
+.btn-zg-primary:hover, .btn-zg-primary:focus {
+  background-color: var(--zg-secondary-green);
+  border-color: var(--zg-secondary-green);
+  color: #ffffff;
+}
+
+.btn-zg-outline {
+  background-color: #ffffff;
+  border: 1px solid var(--zg-border-neutral);
+  color: var(--zg-text-primary);
+  font-weight: 500;
+  border-radius: 4px;
+}
+
+.btn-zg-outline:hover {
+  background-color: var(--zg-pale-green);
+  border-color: var(--zg-secondary-green);
+  color: var(--zg-secondary-green);
+}
+
+.btn-zg-destructive {
+  background-color: #FDEDED;
+  border: 1px solid #FFCDD2;
+  color: var(--zg-error);
+  font-weight: 500;
+}
+
+.btn-zg-destructive:hover {
+  background-color: #FFCDD2;
+  color: #B71C1C;
+}
+
+/* Badges */
+.zg-badge-new {
+  background-color: #E1F5FE;
+  color: #0277BD;
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 12px;
+}
+
+.zg-badge-in-progress {
+  background-color: #FFF3E0;
+  color: #E65100;
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 12px;
+}
+
+.zg-badge-resolved {
+  background-color: #E8F5E9;
+  color: #2E7D32;
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 12px;
+}
+
+.zg-badge-low {
+  background-color: #ECEFF1;
+  color: #455A64;
+}
+
+.zg-badge-medium {
+  background-color: #FFF3E0;
+  color: #E65100;
+}
+
+.zg-badge-high {
+  background-color: #FFEBEE;
+  color: #C62828;
+}
+
+.zg-badge-critical {
+  background-color: #B71C1C;
+  color: #FFFFFF;
+}
