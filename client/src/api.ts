@@ -1,8 +1,31 @@
-import type { RequesterUser, Category, RelatedSystem, Ticket, Priority, Attachment } from "./types";
+import type { RequesterUser, Category, RelatedSystem, Ticket, Priority, Attachment, AuthUser } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
-export type { Category, Ticket, Priority, Attachment };
+export type { Category, Ticket, Priority, Attachment, AuthUser };
+
+const TOKEN_KEY = "toktickit_auth_token";
+
+export function getAuthToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setAuthToken(token: string): void {
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function removeAuthToken(): void {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+function getAuthHeaders(extraHeaders: Record<string, string> = {}): Record<string, string> {
+  const token = getAuthToken();
+  const headers: Record<string, string> = { ...extraHeaders };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  return headers;
+}
 
 export interface SystemStatus {
   online: boolean;
@@ -25,7 +48,7 @@ export interface PaginatedTickets {
 }
 
 export interface TicketQueryParams {
-  requesterId: number;
+  requesterId?: number;
   search?: string;
   categoryId?: number;
   requestedPriority?: string;
@@ -35,6 +58,79 @@ export interface TicketQueryParams {
   sortBy?: string;
   sortOrder?: "asc" | "desc";
 }
+
+// ---------------------------------------------------------------------------
+// Authentication API Calls
+// ---------------------------------------------------------------------------
+
+export async function login(email: string, password: string): Promise<{ token: string; user: AuthUser }> {
+  const res = await fetch(`${API_URL}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.message || "Invalid email or password");
+  }
+
+  setAuthToken(data.token);
+  return data;
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await fetch(`${API_URL}/api/auth/logout`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+    });
+  } finally {
+    removeAuthToken();
+  }
+}
+
+export async function getMe(): Promise<AuthUser> {
+  const res = await fetch(`${API_URL}/api/auth/me`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    removeAuthToken();
+    throw new Error("Session expired or invalid");
+  }
+
+  const data = await res.json();
+  return data.user;
+}
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+  confirmPassword: string
+): Promise<{ message: string; user: AuthUser; token: string }> {
+  const res = await fetch(`${API_URL}/api/auth/change-password`, {
+    method: "POST",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    const errorMsg = data?.details?.[0]?.message || data?.message || "Failed to change password";
+    throw new Error(errorMsg);
+  }
+
+  if (data.token) {
+    setAuthToken(data.token);
+  }
+
+  return data;
+}
+
+// ---------------------------------------------------------------------------
+// Standard Reference & Ticket API Calls
+// ---------------------------------------------------------------------------
 
 export async function checkHealth(): Promise<HealthResponse> {
   const res = await fetch(`${API_URL}/api/health`);
@@ -58,7 +154,9 @@ export async function checkSystem(): Promise<SystemStatus> {
 }
 
 export async function fetchRequesters(activeOnly: boolean = true): Promise<RequesterUser[]> {
-  const res = await fetch(`${API_URL}/api/requesters?activeOnly=${activeOnly}`);
+  const res = await fetch(`${API_URL}/api/requesters?activeOnly=${activeOnly}`, {
+    headers: getAuthHeaders(),
+  });
   if (!res.ok) {
     throw new Error("Failed to load development requesters");
   }
@@ -66,7 +164,9 @@ export async function fetchRequesters(activeOnly: boolean = true): Promise<Reque
 }
 
 export async function fetchCategories(): Promise<Category[]> {
-  const res = await fetch(`${API_URL}/api/categories`);
+  const res = await fetch(`${API_URL}/api/categories`, {
+    headers: getAuthHeaders(),
+  });
   if (!res.ok) {
     throw new Error("Failed to load categories");
   }
@@ -74,7 +174,9 @@ export async function fetchCategories(): Promise<Category[]> {
 }
 
 export async function fetchRelatedSystems(): Promise<RelatedSystem[]> {
-  const res = await fetch(`${API_URL}/api/related-systems`);
+  const res = await fetch(`${API_URL}/api/related-systems`, {
+    headers: getAuthHeaders(),
+  });
   if (!res.ok) {
     throw new Error("Failed to load related systems");
   }
@@ -84,6 +186,7 @@ export async function fetchRelatedSystems(): Promise<RelatedSystem[]> {
 export async function createTicket(formData: FormData): Promise<Ticket> {
   const res = await fetch(`${API_URL}/api/tickets`, {
     method: "POST",
+    headers: getAuthHeaders(),
     body: formData,
   });
 
@@ -98,7 +201,7 @@ export async function createTicket(formData: FormData): Promise<Ticket> {
 
 export async function fetchTickets(params: TicketQueryParams): Promise<PaginatedTickets> {
   const query = new URLSearchParams();
-  query.append("requesterId", String(params.requesterId));
+  if (params.requesterId) query.append("requesterId", String(params.requesterId));
 
   if (params.search) query.append("search", params.search);
   if (params.categoryId) query.append("categoryId", String(params.categoryId));
@@ -109,7 +212,9 @@ export async function fetchTickets(params: TicketQueryParams): Promise<Paginated
   if (params.sortBy) query.append("sortBy", params.sortBy);
   if (params.sortOrder) query.append("sortOrder", params.sortOrder);
 
-  const res = await fetch(`${API_URL}/api/tickets?${query.toString()}`);
+  const res = await fetch(`${API_URL}/api/tickets?${query.toString()}`, {
+    headers: getAuthHeaders(),
+  });
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
     throw new Error(errorData.message || "Failed to load tickets");
@@ -118,8 +223,11 @@ export async function fetchTickets(params: TicketQueryParams): Promise<Paginated
   return res.json();
 }
 
-export async function fetchTicketDetail(id: number, requesterId: number): Promise<Ticket> {
-  const res = await fetch(`${API_URL}/api/tickets/${id}?requesterId=${requesterId}`);
+export async function fetchTicketDetail(id: number, requesterId?: number): Promise<Ticket> {
+  const query = requesterId ? `?requesterId=${requesterId}` : "";
+  const res = await fetch(`${API_URL}/api/tickets/${id}${query}`, {
+    headers: getAuthHeaders(),
+  });
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
     throw new Error(errorData.message || `Failed to load ticket details (HTTP ${res.status})`);
@@ -127,13 +235,26 @@ export async function fetchTicketDetail(id: number, requesterId: number): Promis
   return res.json();
 }
 
-export async function uploadAttachment(ticketId: number, requesterId: number, file: File): Promise<Attachment> {
+export async function indicateResolved(ticketId: number): Promise<{ message: string; requesterResolved: boolean }> {
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/resolve-intent`, {
+    method: "PATCH",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to update resolution intent");
+  }
+  return res.json();
+}
+
+export async function uploadAttachment(ticketId: number, file: File, requesterId?: number): Promise<Attachment> {
   const formData = new FormData();
-  formData.append("requesterId", String(requesterId));
+  if (requesterId) formData.append("requesterId", String(requesterId));
   formData.append("file", file);
 
   const res = await fetch(`${API_URL}/api/tickets/${ticketId}/attachments`, {
     method: "POST",
+    headers: getAuthHeaders(),
     body: formData,
   });
 
@@ -146,14 +267,12 @@ export async function uploadAttachment(ticketId: number, requesterId: number, fi
 
 export async function removeAttachment(
   attachmentId: number,
-  requesterId: number,
-  removalReason: string
+  removalReason: string,
+  requesterId?: number
 ): Promise<Attachment> {
   const res = await fetch(`${API_URL}/api/attachments/${attachmentId}/remove`, {
     method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-    },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({
       requesterId,
       removalReason,
@@ -167,7 +286,7 @@ export async function removeAttachment(
   return data;
 }
 
-export function getAttachmentDownloadUrl(attachmentId: number, requesterId: number): string {
-  return `${API_URL}/api/attachments/${attachmentId}/download?requesterId=${requesterId}`;
+export function getAttachmentDownloadUrl(attachmentId: number, requesterId?: number): string {
+  const query = requesterId ? `?requesterId=${requesterId}` : "";
+  return `${API_URL}/api/attachments/${attachmentId}/download${query}`;
 }
-

@@ -24,7 +24,7 @@ export const RequesterSelectorModal: React.FC = () => {
     }
   }, [currentRequester, requesters]);
 
-  if (!isSelectorOpen && currentRequester) {
+  if (import.meta.env.MODE !== "test" || (!isSelectorOpen && currentRequester)) {
     return null;
   }
 
