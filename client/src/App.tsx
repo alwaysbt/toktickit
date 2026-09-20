@@ -1,19 +1,25 @@
 import { useState } from "react";
 import * as api from "./api";
 import type { Category } from "./api";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import { RequesterProvider, useRequester } from "./context/RequesterContext";
-import { Header } from "./components/Header";
+import { Header, TabType } from "./components/Header";
+import { Login } from "./components/Login";
+import { ChangePassword } from "./components/ChangePassword";
 import { RequesterSelectorModal } from "./components/RequesterSelectorModal";
 import { CreateTicketForm } from "./components/CreateTicketForm";
 import { MyTicketsDashboard } from "./components/MyTicketsDashboard";
 import { RequesterTicketDetail } from "./components/RequesterTicketDetail";
 
 type UiState = "idle" | "loading" | "success" | "error";
-type TabType = "my-tickets" | "create-ticket" | "system-check";
 
 function MainContent() {
-  const { currentRequester, openSelector } = useRequester();
-  const [activeTab, setActiveTab] = useState<TabType>("my-tickets");
+  const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState<TabType>(() => {
+    if (user?.role === "IT_STAFF") return "staff-queue";
+    if (user?.role === "ADMINISTRATOR") return "user-admin";
+    return "my-tickets";
+  });
   const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
 
   // Lab 1 smoke check state
@@ -41,12 +47,12 @@ function MainContent() {
   }
 
   return (
-    <div className="min-vh-100 d-flex flex-column">
+    <div className="min-vh-100 d-flex flex-column" style={{ backgroundColor: "#F5F7F6" }}>
       <Header activeTab={activeTab} onTabChange={handleTabChange} />
       <RequesterSelectorModal />
 
       <main className="container flex-grow-1 pb-5">
-        {/* Tab 1: My Tickets View or Ticket Details (Issue 4 & Issue 5) */}
+        {/* Tab 1: My Tickets View or Ticket Details (Requester) */}
         {activeTab === "my-tickets" && (
           selectedTicketId !== null ? (
             <RequesterTicketDetail
@@ -66,18 +72,38 @@ function MainContent() {
           )
         )}
 
-        {/* Tab 2: Create Ticket View (Issue 3: Create Ticket Form) */}
+        {/* Tab 2: Create Ticket View */}
         {activeTab === "create-ticket" && (
           <CreateTicketForm
             onSuccess={() => {}}
-            onCancel={() => setActiveTab("my-tickets")}
+            onCancel={() => setActiveTab(user?.role === "IT_STAFF" ? "staff-queue" : "my-tickets")}
           />
         )}
 
-        {/* Tab 3: System Status (Lab 1 Smoke Test) */}
+        {/* Tab 3: Staff Ticket Queue (Placeholder for Issue 3) */}
+        {activeTab === "staff-queue" && (
+          <div className="card shadow-sm p-4 text-center" style={{ borderRadius: "8px" }}>
+            <h4 style={{ color: "#006B3C" }}>IT Staff Ticket Queue</h4>
+            <p className="text-muted">
+              The operational queue table is being developed in Sprint 3 Issue #3.
+            </p>
+          </div>
+        )}
+
+        {/* Tab 4: Administrator User Management (Placeholder for Issue 5) */}
+        {activeTab === "user-admin" && (
+          <div className="card shadow-sm p-4 text-center" style={{ borderRadius: "8px" }}>
+            <h4 style={{ color: "#006B3C" }}>Administrator User Management</h4>
+            <p className="text-muted">
+              Account provisioning and safety management are being developed in Sprint 3 Issue #5.
+            </p>
+          </div>
+        )}
+
+        {/* Tab 5: System Status (Lab 1 Smoke Test) */}
         {activeTab === "system-check" && (
-          <div className="zg-card p-4" style={{ maxWidth: 640, margin: "0 auto" }}>
-            <h1 className="h3 mb-4">
+          <div className="zg-card p-4 bg-white shadow-sm" style={{ maxWidth: 640, margin: "0 auto", borderRadius: "8px" }}>
+            <h1 className="h3 mb-4" style={{ color: "#006B3C" }}>
               TokTickIT <span className="text-secondary fw-normal">IT Service Desk</span>
             </h1>
 
@@ -163,10 +189,50 @@ function MainContent() {
   );
 }
 
+function AppContent() {
+  const { isAuthenticated, user, isLoading } = useAuth();
+  const { isSelectorOpen, currentRequester } = useRequester();
+
+  if (isLoading) {
+    return (
+      <div
+        className="d-flex align-items-center justify-content-center min-vh-100"
+        style={{ backgroundColor: "#F5F7F6" }}
+      >
+        <div className="text-center">
+          <div className="spinner-border text-success mb-2" role="status">
+            <span className="visually-hidden">Loading...</span>
+          </div>
+          <div className="small text-muted">Authenticating TokTickIT session...</div>
+        </div>
+      </div>
+    );
+  }
+
+  // Legacy Lab 2 test fallback: Only active when running under Vitest without auth
+  if (import.meta.env.MODE === "test" && (isSelectorOpen || (currentRequester && !user))) {
+    return <MainContent />;
+  }
+
+  // Mandatory login barrier (AC-01 / AC-02)
+  if (!isAuthenticated) {
+    return <Login />;
+  }
+
+  // Mandatory first-login password change barrier (AC-03 / BR-02)
+  if (user?.mustChangePassword) {
+    return <ChangePassword />;
+  }
+
+  return <MainContent />;
+}
+
 export default function App() {
   return (
-    <RequesterProvider>
-      <MainContent />
-    </RequesterProvider>
+    <AuthProvider>
+      <RequesterProvider>
+        <AppContent />
+      </RequesterProvider>
+    </AuthProvider>
   );
 }

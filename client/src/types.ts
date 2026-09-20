@@ -1,3 +1,13 @@
+export type Role = "REQUESTER" | "IT_STAFF" | "ADMINISTRATOR";
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  fullName: string;
+  role: Role;
+  mustChangePassword: boolean;
+}
+
 export interface RequesterUser {
   id: number;
   name: string;
@@ -32,11 +42,47 @@ export interface Attachment {
   createdAt: string;
 }
 
+export interface PublicComment {
+  id: number;
+  ticketId: number;
+  content: string;
+  createdAt: string;
+  author: {
+    id: number;
+    fullName: string;
+    role: Role;
+  };
+}
+
+export interface InternalNote {
+  id: number;
+  ticketId: number;
+  content: string;
+  createdAt: string;
+  author: {
+    id: number;
+    fullName: string;
+    role: Role;
+  };
+}
+
 export interface Ticket {
   id: number;
   ticketNumber: string;
   requesterId: number;
-  requester?: RequesterUser;
+  requester?: {
+    id: number;
+    fullName?: string;
+    name?: string;
+    email: string;
+    department?: string;
+  };
+  ownerId?: number | null;
+  owner?: {
+    id: number;
+    fullName: string;
+    email: string;
+  } | null;
   categoryId: number;
   category?: Category;
   relatedSystemId: number;
@@ -44,9 +90,13 @@ export interface Ticket {
   summary: string;
   description: string;
   requestedPriority: Priority;
+  itPriority?: Priority;
   currentStatus: string;
+  requesterResolved?: boolean;
   attachmentCount?: number;
   attachments?: Attachment[];
+  publicComments?: PublicComment[];
+  internalNotes?: InternalNote[];
   createdAt: string;
   updatedAt: string;
 }
