@@ -151,3 +151,246 @@ staffRouter.get("/tickets", async (req: Request, res: Response) => {
     });
   }
 });
+
+// GET /api/staff/users - Active staff and admin users for ownership assignment
+staffRouter.get("/users", async (_req: Request, res: Response) => {
+  try {
+    const prisma = getPrisma();
+    const users = await prisma.user.findMany({
+      where: {
+        role: { in: ["IT_STAFF", "ADMINISTRATOR"] },
+        isActive: true,
+      },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        role: true,
+      },
+      orderBy: { fullName: "asc" },
+    });
+    res.status(200).json(users);
+  } catch (err) {
+    console.error("Error retrieving staff users:", err);
+    res.status(500).json({ error: "InternalServerError", message: "Failed to retrieve staff users" });
+  }
+});
+
+// GET /api/staff/tickets/:id - Full ticket detail for IT Staff/Admin
+staffRouter.get("/tickets/:id", async (req: Request, res: Response) => {
+  try {
+    const ticketId = parseInt(req.params.id, 10);
+    if (isNaN(ticketId)) {
+      return res.status(400).json({ error: "BadRequest", message: "Invalid ticket ID" });
+    }
+
+    const prisma = getPrisma();
+    const ticket = await prisma.ticket.findUnique({
+      where: { id: ticketId },
+      include: {
+        category: { select: { id: true, name: true } },
+        relatedSystem: { select: { id: true, name: true } },
+        requester: { select: { id: true, fullName: true, email: true } },
+        owner: { select: { id: true, fullName: true, email: true } },
+        attachments: {
+          select: {
+            id: true,
+            ticketId: true,
+            originalName: true,
+            mimeType: true,
+            sizeBytes: true,
+            isRemoved: true,
+            removalReason: true,
+            removedAt: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: "asc" },
+        },
+        publicComments: {
+          include: {
+            author: { select: { id: true, fullName: true, role: true } },
+          },
+          orderBy: { createdAt: "asc" },
+        },
+        internalNotes: {
+          include: {
+            author: { select: { id: true, fullName: true, role: true } },
+          },
+          orderBy: { createdAt: "asc" },
+        },
+      },
+    });
+
+    if (!ticket) {
+      return res.status(404).json({ error: "NotFound", message: "Ticket not found" });
+    }
+
+    res.status(200).json({
+      id: ticket.id,
+      ticketNumber: ticket.ticketNumber,
+      summary: ticket.summary,
+      description: ticket.description,
+      category: ticket.category.name,
+      categoryName: ticket.category.name,
+      categoryId: ticket.categoryId,
+      relatedSystem: ticket.relatedSystem ? ticket.relatedSystem.name : null,
+      relatedSystemId: ticket.relatedSystemId,
+      requestedPriority: ticket.requestedPriority,
+      itPriority: ticket.itPriority,
+      currentStatus: ticket.currentStatus,
+      requesterResolved: ticket.requesterResolved,
+      createdAt: ticket.createdAt.toISOString(),
+      updatedAt: ticket.updatedAt.toISOString(),
+      requester: ticket.requester,
+      owner: ticket.owner,
+      attachments: ticket.attachments,
+      publicComments: ticket.publicComments,
+      internalNotes: ticket.internalNotes,
+    });
+  } catch (err) {
+    console.error("Error retrieving staff ticket detail:", err);
+    res.status(500).json({ error: "InternalServerError", message: "Failed to retrieve ticket detail" });
+  }
+});
+
+// PATCH /api/staff/tickets/:id/ownership - Claim or reassign ticket
+staffRouter.patch("/tickets/:id/ownership", async (req: Request, res: Response) => {
+  try {
+    const ticketId = parseInt(req.params.id, 10);
+    if (isNaN(ticketId)) {
+      return res.status(400).json({ error: "BadRequest", message: "Invalid ticket ID" });
+    }
+
+    const prisma = getPrisma();
+    const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
+    if (!ticket) {
+      return res.status(404).json({ error: "NotFound", message: "Ticket not found" });
+    }
+
+    let targetOwnerId: number | null = null;
+    if (req.body.claim === true) {
+      targetOwnerId = req.user!.id;
+    } else if (req.body.ownerId !== undefined) {
+      targetOwnerId = req.body.ownerId !== null ? Number(req.body.ownerId) : null;
+    }
+
+    if (targetOwnerId !== null) {
+      const ownerUser = await prisma.user.findUnique({ where: { id: targetOwnerId } });
+      if (!ownerUser || !ownerUser.isActive || !["IT_STAFF", "ADMINISTRATOR"].includes(ownerUser.role)) {
+        return res.status(400).json({
+          error: "BadRequest",
+          message: "Ticket owner must be an active user with role IT_STAFF or ADMINISTRATOR.",
+        });
+      }
+    }
+
+    const updated = await prisma.ticket.update({
+      where: { id: ticketId },
+      data: { ownerId: targetOwnerId },
+      include: {
+        owner: { select: { id: true, fullName: true, email: true } },
+      },
+    });
+
+    res.status(200).json(updated);
+  } catch (err) {
+    console.error("Error updating ticket ownership:", err);
+    res.status(500).json({ error: "InternalServerError", message: "Failed to update ownership" });
+  }
+});
+
+// PATCH /api/staff/tickets/:id/priority - Update IT Priority
+staffRouter.patch("/tickets/:id/priority", async (req: Request, res: Response) => {
+  try {
+    const ticketId = parseInt(req.params.id, 10);
+    if (isNaN(ticketId)) {
+      return res.status(400).json({ error: "BadRequest", message: "Invalid ticket ID" });
+    }
+
+    const { itPriority } = req.body || {};
+    const validPriorities = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
+    if (!itPriority || !validPriorities.includes(String(itPriority).toUpperCase())) {
+      return res.status(400).json({
+        error: "BadRequest",
+        message: "Invalid IT priority. Must be one of LOW, MEDIUM, HIGH, CRITICAL.",
+      });
+    }
+
+    const prisma = getPrisma();
+    const updated = await prisma.ticket.update({
+      where: { id: ticketId },
+      data: { itPriority: String(itPriority).toUpperCase() as Priority },
+    });
+
+    res.status(200).json(updated);
+  } catch (err) {
+    console.error("Error updating IT priority:", err);
+    res.status(500).json({ error: "InternalServerError", message: "Failed to update IT priority" });
+  }
+});
+
+// Permitted status transitions matrix (BR-11)
+const PERMITTED_TRANSITIONS: Record<string, string[]> = {
+  "new": ["open", "cancelled"],
+  "open": ["in progress", "cancelled"],
+  "in progress": ["waiting for requester", "resolved", "cancelled"],
+  "waiting for requester": ["in progress", "cancelled"],
+  "resolved": ["closed", "reopened"],
+  "closed": ["reopened"],
+  "reopened": ["in progress", "cancelled"],
+  "cancelled": [],
+};
+
+const STATUS_CANONICAL: Record<string, string> = {
+  "new": "New",
+  "open": "Open",
+  "in progress": "In Progress",
+  "waiting for requester": "Waiting for Requester",
+  "resolved": "Resolved",
+  "closed": "Closed",
+  "reopened": "Reopened",
+  "cancelled": "Cancelled",
+};
+
+// PATCH /api/staff/tickets/:id/status - Status transitions
+staffRouter.patch("/tickets/:id/status", async (req: Request, res: Response) => {
+  try {
+    const ticketId = parseInt(req.params.id, 10);
+    if (isNaN(ticketId)) {
+      return res.status(400).json({ error: "BadRequest", message: "Invalid ticket ID" });
+    }
+
+    const { currentStatus } = req.body || {};
+    if (!currentStatus || typeof currentStatus !== "string") {
+      return res.status(400).json({ error: "BadRequest", message: "Current status is required" });
+    }
+
+    const prisma = getPrisma();
+    const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
+    if (!ticket) {
+      return res.status(404).json({ error: "NotFound", message: "Ticket not found" });
+    }
+
+    const fromKey = ticket.currentStatus.toLowerCase();
+    const toKey = currentStatus.trim().toLowerCase();
+
+    const allowedTransitions = PERMITTED_TRANSITIONS[fromKey] || [];
+    if (!allowedTransitions.includes(toKey)) {
+      return res.status(400).json({
+        error: "IllegalStatusTransition",
+        message: `Status transition from '${ticket.currentStatus}' to '${currentStatus}' is not permitted.`,
+      });
+    }
+
+    const targetStatus = STATUS_CANONICAL[toKey] || currentStatus.trim();
+    const updated = await prisma.ticket.update({
+      where: { id: ticketId },
+      data: { currentStatus: targetStatus },
+    });
+
+    res.status(200).json(updated);
+  } catch (err) {
+    console.error("Error updating ticket status:", err);
+    res.status(500).json({ error: "InternalServerError", message: "Failed to update ticket status" });
+  }
+});

@@ -11,6 +11,7 @@ import { CreateTicketForm } from "./components/CreateTicketForm";
 import { MyTicketsDashboard } from "./components/MyTicketsDashboard";
 import { RequesterTicketDetail } from "./components/RequesterTicketDetail";
 import { StaffTicketQueue } from "./components/StaffTicketQueue";
+import { StaffTicketDetail } from "./components/StaffTicketDetail";
 
 type UiState = "idle" | "loading" | "success" | "error";
 
@@ -84,7 +85,7 @@ function MainContent() {
         {/* Tab 3: Staff Ticket Queue */}
         {activeTab === "staff-queue" && (
           selectedTicketId !== null ? (
-            <RequesterTicketDetail
+            <StaffTicketDetail
               ticketId={selectedTicketId}
               onBack={() => setSelectedTicketId(null)}
             />

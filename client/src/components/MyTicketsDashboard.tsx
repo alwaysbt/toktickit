@@ -355,10 +355,14 @@ export const MyTicketsDashboard: React.FC<MyTicketsDashboardProps> = ({
                       </div>
                     </td>
                     <td>
-                      <span className="small text-secondary">{t.category?.name || "-"}</span>
+                      <span className="small text-secondary">
+                        {typeof t.category === "object" ? t.category?.name : t.category || "-"}
+                      </span>
                     </td>
                     <td>
-                      <span className="small text-secondary">{t.relatedSystem?.name || "-"}</span>
+                      <span className="small text-secondary">
+                        {typeof t.relatedSystem === "object" ? t.relatedSystem?.name : t.relatedSystem || "-"}
+                      </span>
                     </td>
                     <td>
                       <span className={getPriorityBadgeClass(t.requestedPriority)}>
