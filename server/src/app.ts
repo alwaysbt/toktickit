@@ -9,6 +9,8 @@ import type { Priority, Prisma } from "@prisma/client";
 
 import { authRouter } from "./routes/auth.js";
 import { staffRouter } from "./routes/staff.js";
+import { commentsRouter } from "./routes/comments.js";
+import { notesRouter } from "./routes/notes.js";
 import { extractToken } from "./middleware/auth.js";
 import { verifyToken } from "./utils/jwt.js";
 
@@ -35,6 +37,10 @@ app.use("/api/auth", authRouter);
 
 // IT Staff routes
 app.use("/api/staff", staffRouter);
+
+// Ticket Collaboration routes (Public Comments & Internal Notes)
+app.use("/api/tickets", commentsRouter);
+app.use("/api/tickets", notesRouter);
 
 // ---------------------------------------------------------------------------
 // Health check
@@ -411,6 +417,12 @@ app.get("/api/tickets/:id", async (req: Request, res: Response) => {
         attachments: {
           orderBy: { createdAt: "asc" },
         },
+        publicComments: {
+          include: {
+            author: { select: { id: true, fullName: true, role: true } },
+          },
+          orderBy: { createdAt: "asc" },
+        },
       },
     });
 
@@ -467,6 +479,7 @@ app.patch("/api/tickets/:id/resolve-intent", async (req: Request, res: Response)
     }
 
     if (ticket.requesterId !== requesterId) {
+      console.log("DEBUG resolve-intent mismatch:", { ticketRequesterId: ticket.requesterId, requesterId, user: req.user });
       return res.status(403).json({ error: "Forbidden", message: "Access denied" });
     }
 

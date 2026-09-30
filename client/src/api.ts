@@ -1,8 +1,32 @@
-import type { RequesterUser, Category, RelatedSystem, Ticket, Priority, Attachment, AuthUser, StaffQueueQueryParams, PaginatedStaffTickets } from "./types";
+import type {
+  RequesterUser,
+  Category,
+  RelatedSystem,
+  Ticket,
+  Priority,
+  Attachment,
+  AuthUser,
+  StaffUser,
+  PublicComment,
+  InternalNote,
+  StaffQueueQueryParams,
+  PaginatedStaffTickets,
+} from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
-export type { Category, Ticket, Priority, Attachment, AuthUser, StaffQueueQueryParams, PaginatedStaffTickets };
+export type {
+  Category,
+  Ticket,
+  Priority,
+  Attachment,
+  AuthUser,
+  StaffUser,
+  PublicComment,
+  InternalNote,
+  StaffQueueQueryParams,
+  PaginatedStaffTickets,
+};
 
 const TOKEN_KEY = "toktickit_auth_token";
 
@@ -267,9 +291,20 @@ export async function uploadAttachment(ticketId: number, file: File, requesterId
 
 export async function removeAttachment(
   attachmentId: number,
-  removalReason: string,
-  requesterId?: number
+  arg2: string | number,
+  arg3?: string | number
 ): Promise<Attachment> {
+  let removalReason: string;
+  let requesterId: number | undefined;
+
+  if (typeof arg2 === "number") {
+    requesterId = arg2;
+    removalReason = typeof arg3 === "string" ? arg3 : "";
+  } else {
+    removalReason = arg2;
+    requesterId = typeof arg3 === "number" ? arg3 : undefined;
+  }
+
   const res = await fetch(`${API_URL}/api/attachments/${attachmentId}/remove`, {
     method: "PATCH",
     headers: getAuthHeaders({ "Content-Type": "application/json" }),
@@ -333,3 +368,130 @@ export async function fetchStaffTickets(
     totalPages: json.totalPages || 1,
   };
 }
+
+// ---------------------------------------------------------------------------
+// IT Staff Ticket Detail & Operations (Issue 4)
+// ---------------------------------------------------------------------------
+
+export async function fetchStaffTicketDetail(id: number): Promise<Ticket> {
+  const res = await fetch(`${API_URL}/api/staff/tickets/${id}`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || `Failed to fetch ticket detail (HTTP ${res.status})`);
+  }
+  return res.json();
+}
+
+export async function fetchStaffUsers(): Promise<StaffUser[]> {
+  const res = await fetch(`${API_URL}/api/staff/users`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to load staff users");
+  }
+  return res.json();
+}
+
+export async function updateTicketOwnership(
+  ticketId: number,
+  options: { ownerId?: number | null; claim?: boolean }
+): Promise<Ticket> {
+  const res = await fetch(`${API_URL}/api/staff/tickets/${ticketId}/ownership`, {
+    method: "PATCH",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(options),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to update ticket ownership");
+  }
+  return res.json();
+}
+
+export async function updateTicketPriority(
+  ticketId: number,
+  itPriority: Priority
+): Promise<Ticket> {
+  const res = await fetch(`${API_URL}/api/staff/tickets/${ticketId}/priority`, {
+    method: "PATCH",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ itPriority }),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to update IT priority");
+  }
+  return res.json();
+}
+
+export async function updateTicketStatus(
+  ticketId: number,
+  currentStatus: string
+): Promise<Ticket> {
+  const res = await fetch(`${API_URL}/api/staff/tickets/${ticketId}/status`, {
+    method: "PATCH",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ currentStatus }),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to update ticket status");
+  }
+  return res.json();
+}
+
+// ---------------------------------------------------------------------------
+// Collaboration: Public Comments & Internal Notes (Issue 4)
+// ---------------------------------------------------------------------------
+
+export async function fetchComments(ticketId: number): Promise<PublicComment[]> {
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/comments`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to fetch comments");
+  }
+  return res.json();
+}
+
+export async function createComment(ticketId: number, content: string): Promise<PublicComment> {
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/comments`, {
+    method: "POST",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ content }),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to post comment");
+  }
+  return res.json();
+}
+
+export async function fetchNotes(ticketId: number): Promise<InternalNote[]> {
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/notes`, {
+    headers: getAuthHeaders(),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to fetch internal notes");
+  }
+  return res.json();
+}
+
+export async function createNote(ticketId: number, content: string): Promise<InternalNote> {
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/notes`, {
+    method: "POST",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ content }),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to post internal note");
+  }
+  return res.json();
+}
+

@@ -8,6 +8,13 @@ export interface AuthUser {
   mustChangePassword: boolean;
 }
 
+export interface StaffUser {
+  id: number;
+  fullName: string;
+  email: string;
+  role: Role;
+}
+
 export interface RequesterUser {
   id: number;
   name: string;
