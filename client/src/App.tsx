@@ -10,6 +10,7 @@ import { RequesterSelectorModal } from "./components/RequesterSelectorModal";
 import { CreateTicketForm } from "./components/CreateTicketForm";
 import { MyTicketsDashboard } from "./components/MyTicketsDashboard";
 import { RequesterTicketDetail } from "./components/RequesterTicketDetail";
+import { StaffTicketQueue } from "./components/StaffTicketQueue";
 
 type UiState = "idle" | "loading" | "success" | "error";
 
@@ -80,14 +81,18 @@ function MainContent() {
           />
         )}
 
-        {/* Tab 3: Staff Ticket Queue (Placeholder for Issue 3) */}
+        {/* Tab 3: Staff Ticket Queue */}
         {activeTab === "staff-queue" && (
-          <div className="card shadow-sm p-4 text-center" style={{ borderRadius: "8px" }}>
-            <h4 style={{ color: "#006B3C" }}>IT Staff Ticket Queue</h4>
-            <p className="text-muted">
-              The operational queue table is being developed in Sprint 3 Issue #3.
-            </p>
-          </div>
+          selectedTicketId !== null ? (
+            <RequesterTicketDetail
+              ticketId={selectedTicketId}
+              onBack={() => setSelectedTicketId(null)}
+            />
+          ) : (
+            <StaffTicketQueue
+              onSelectTicket={(id) => setSelectedTicketId(id)}
+            />
+          )
         )}
 
         {/* Tab 4: Administrator User Management (Placeholder for Issue 5) */}

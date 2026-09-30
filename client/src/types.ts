@@ -84,9 +84,9 @@ export interface Ticket {
     email: string;
   } | null;
   categoryId: number;
-  category?: Category;
+  category?: Category | string;
   relatedSystemId: number;
-  relatedSystem?: RelatedSystem;
+  relatedSystem?: RelatedSystem | string | null;
   summary: string;
   description: string;
   requestedPriority: Priority;
@@ -99,4 +99,24 @@ export interface Ticket {
   internalNotes?: InternalNote[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface StaffQueueQueryParams {
+  search?: string;
+  status?: string;
+  requestedPriority?: string;
+  itPriority?: string;
+  ownerId?: string | number;
+  sortBy?: string;
+  sortOrder?: "asc" | "desc";
+  page?: number;
+  pageSize?: number;
+}
+
+export interface PaginatedStaffTickets {
+  items: Ticket[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
