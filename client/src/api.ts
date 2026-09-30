@@ -1,8 +1,8 @@
-import type { RequesterUser, Category, RelatedSystem, Ticket, Priority, Attachment, AuthUser } from "./types";
+import type { RequesterUser, Category, RelatedSystem, Ticket, Priority, Attachment, AuthUser, StaffQueueQueryParams, PaginatedStaffTickets } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
-export type { Category, Ticket, Priority, Attachment, AuthUser };
+export type { Category, Ticket, Priority, Attachment, AuthUser, StaffQueueQueryParams, PaginatedStaffTickets };
 
 const TOKEN_KEY = "toktickit_auth_token";
 
@@ -289,4 +289,47 @@ export async function removeAttachment(
 export function getAttachmentDownloadUrl(attachmentId: number, requesterId?: number): string {
   const query = requesterId ? `?requesterId=${requesterId}` : "";
   return `${API_URL}/api/attachments/${attachmentId}/download${query}`;
+}
+
+// ---------------------------------------------------------------------------
+// IT Staff Ticket Queue API Calls
+// ---------------------------------------------------------------------------
+
+export async function fetchStaffTickets(
+  params: StaffQueueQueryParams = {}
+): Promise<PaginatedStaffTickets> {
+  const query = new URLSearchParams();
+  if (params.search) query.append("search", params.search);
+  if (params.status && params.status !== "ALL") query.append("status", params.status);
+  if (params.requestedPriority && params.requestedPriority !== "ALL") {
+    query.append("requestedPriority", params.requestedPriority);
+  }
+  if (params.itPriority && params.itPriority !== "ALL") {
+    query.append("itPriority", params.itPriority);
+  }
+  if (params.ownerId !== undefined && params.ownerId !== "" && params.ownerId !== "ALL") {
+    query.append("ownerId", String(params.ownerId));
+  }
+  if (params.sortBy) query.append("sortBy", params.sortBy);
+  if (params.sortOrder) query.append("sortOrder", params.sortOrder);
+  if (params.page) query.append("page", String(params.page));
+  if (params.pageSize) query.append("pageSize", String(params.pageSize));
+
+  const res = await fetch(`${API_URL}/api/staff/tickets?${query.toString()}`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || `Failed to fetch staff tickets: ${res.statusText}`);
+  }
+
+  const json = await res.json();
+  return {
+    items: json.items || json.data || [],
+    total: json.total || 0,
+    page: json.page || 1,
+    pageSize: json.pageSize || 10,
+    totalPages: json.totalPages || 1,
+  };
 }

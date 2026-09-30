@@ -8,6 +8,7 @@ import { upload } from "./middleware/upload.js";
 import type { Priority, Prisma } from "@prisma/client";
 
 import { authRouter } from "./routes/auth.js";
+import { staffRouter } from "./routes/staff.js";
 import { extractToken } from "./middleware/auth.js";
 import { verifyToken } from "./utils/jwt.js";
 
@@ -31,6 +32,9 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
 
 // Authentication routes
 app.use("/api/auth", authRouter);
+
+// IT Staff routes
+app.use("/api/staff", staffRouter);
 
 // ---------------------------------------------------------------------------
 // Health check
