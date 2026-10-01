@@ -1,4 +1,5 @@
 import type {
+  Role,
   RequesterUser,
   Category,
   RelatedSystem,
@@ -7,6 +8,7 @@ import type {
   Attachment,
   AuthUser,
   StaffUser,
+  AdminUser,
   PublicComment,
   InternalNote,
   StaffQueueQueryParams,
@@ -16,12 +18,14 @@ import type {
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
 export type {
+  Role,
   Category,
   Ticket,
   Priority,
   Attachment,
   AuthUser,
   StaffUser,
+  AdminUser,
   PublicComment,
   InternalNote,
   StaffQueueQueryParams,
@@ -494,4 +498,85 @@ export async function createNote(ticketId: number, content: string): Promise<Int
   }
   return res.json();
 }
+
+// ---------------------------------------------------------------------------
+// Administrator User Management (Issue 5)
+// ---------------------------------------------------------------------------
+
+export async function fetchAdminUsers(params: { search?: string; role?: string } = {}): Promise<AdminUser[]> {
+  const query = new URLSearchParams();
+  if (params.search) query.append("search", params.search);
+  if (params.role && params.role !== "ALL") query.append("role", params.role);
+
+  const res = await fetch(`${API_URL}/api/admin/users?${query.toString()}`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to load user accounts");
+  }
+
+  return res.json();
+}
+
+export async function createAdminUser(data: {
+  fullName: string;
+  email: string;
+  role: Role;
+  isActive: boolean;
+  initialPassword: string;
+}): Promise<AdminUser> {
+  const res = await fetch(`${API_URL}/api/admin/users`, {
+    method: "POST",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(data),
+  });
+
+  const body = await res.json();
+  if (!res.ok) {
+    throw new Error(body.message || "Failed to create user account");
+  }
+
+  return body;
+}
+
+export async function updateAdminUser(
+  id: number,
+  data: {
+    fullName?: string;
+    email?: string;
+    role?: Role;
+    isActive?: boolean;
+  }
+): Promise<AdminUser> {
+  const res = await fetch(`${API_URL}/api/admin/users/${id}`, {
+    method: "PATCH",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(data),
+  });
+
+  const body = await res.json();
+  if (!res.ok) {
+    throw new Error(body.message || "Failed to update user account");
+  }
+
+  return body;
+}
+
+export async function resetUserPassword(id: number, newInitialPassword: string): Promise<{ message: string }> {
+  const res = await fetch(`${API_URL}/api/admin/users/${id}/reset-password`, {
+    method: "POST",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ newInitialPassword }),
+  });
+
+  const body = await res.json();
+  if (!res.ok) {
+    throw new Error(body.message || "Failed to reset initial password");
+  }
+
+  return body;
+}
+
 

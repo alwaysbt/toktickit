@@ -12,6 +12,7 @@ import { MyTicketsDashboard } from "./components/MyTicketsDashboard";
 import { RequesterTicketDetail } from "./components/RequesterTicketDetail";
 import { StaffTicketQueue } from "./components/StaffTicketQueue";
 import { StaffTicketDetail } from "./components/StaffTicketDetail";
+import { UserManagement } from "./components/UserManagement";
 
 type UiState = "idle" | "loading" | "success" | "error";
 
@@ -96,14 +97,9 @@ function MainContent() {
           )
         )}
 
-        {/* Tab 4: Administrator User Management (Placeholder for Issue 5) */}
+        {/* Tab 4: Administrator User Management */}
         {activeTab === "user-admin" && (
-          <div className="card shadow-sm p-4 text-center" style={{ borderRadius: "8px" }}>
-            <h4 style={{ color: "#006B3C" }}>Administrator User Management</h4>
-            <p className="text-muted">
-              Account provisioning and safety management are being developed in Sprint 3 Issue #5.
-            </p>
-          </div>
+          <UserManagement />
         )}
 
         {/* Tab 5: System Status (Lab 1 Smoke Test) */}
