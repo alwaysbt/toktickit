@@ -11,6 +11,7 @@ import { authRouter } from "./routes/auth.js";
 import { staffRouter } from "./routes/staff.js";
 import { commentsRouter } from "./routes/comments.js";
 import { notesRouter } from "./routes/notes.js";
+import { adminRouter } from "./routes/admin.js";
 import { extractToken } from "./middleware/auth.js";
 import { verifyToken } from "./utils/jwt.js";
 
@@ -41,6 +42,9 @@ app.use("/api/staff", staffRouter);
 // Ticket Collaboration routes (Public Comments & Internal Notes)
 app.use("/api/tickets", commentsRouter);
 app.use("/api/tickets", notesRouter);
+
+// Administrator routes
+app.use("/api/admin", adminRouter);
 
 // ---------------------------------------------------------------------------
 // Health check

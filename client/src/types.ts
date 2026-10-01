@@ -15,6 +15,17 @@ export interface StaffUser {
   role: Role;
 }
 
+export interface AdminUser {
+  id: number;
+  fullName: string;
+  email: string;
+  role: Role;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface RequesterUser {
   id: number;
   name: string;
