@@ -5,6 +5,8 @@ import {
   uploadAttachment,
   removeAttachment,
   getAttachmentDownloadUrl,
+  indicateResolved,
+  createComment,
 } from "../api";
 import type { Ticket, Attachment } from "../types";
 
@@ -34,6 +36,19 @@ export const RequesterTicketDetail: React.FC<RequesterTicketDetailProps> = ({
   const [removalReasonError, setRemovalReasonError] = useState<string | null>(null);
   const [isRemoving, setIsRemoving] = useState<boolean>(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
+
+  // Tab state
+  const [activeTab, setActiveTab] = useState<"attachments" | "comments">("attachments");
+
+  // Requester resolution state
+  const [isResolving, setIsResolving] = useState<boolean>(false);
+  const [showResolveModal, setShowResolveModal] = useState<boolean>(false);
+  const [resolveError, setResolveError] = useState<string | null>(null);
+
+  // Comment state
+  const [commentContent, setCommentContent] = useState<string>("");
+  const [commentError, setCommentError] = useState<string | null>(null);
+  const [submittingComment, setSubmittingComment] = useState<boolean>(false);
 
   const loadTicket = useCallback(async () => {
     if (!currentRequester) {
@@ -139,7 +154,7 @@ export const RequesterTicketDetail: React.FC<RequesterTicketDetailProps> = ({
 
     setIsUploading(true);
     try {
-      await uploadAttachment(ticket.id, currentRequester.id, file);
+      await uploadAttachment(ticket.id, file, currentRequester.id);
       await loadTicket();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to upload attachment";
@@ -194,6 +209,60 @@ export const RequesterTicketDetail: React.FC<RequesterTicketDetailProps> = ({
       setIsRemoving(false);
     }
   };
+
+  // Confirm resolution intent
+  const handleConfirmResolve = async () => {
+    if (!ticket) return;
+    setIsResolving(true);
+    setResolveError(null);
+    try {
+      await indicateResolved(ticket.id);
+      setTicket((prev) => (prev ? { ...prev, requesterResolved: true } : prev));
+      setShowResolveModal(false);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to record resolution";
+      setResolveError(message);
+    } finally {
+      setIsResolving(false);
+    }
+  };
+
+  // Submit public comment
+  const handlePostComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ticket) return;
+
+    const trimmed = commentContent.trim();
+    if (!trimmed) {
+      setCommentError("Comment cannot be empty.");
+      return;
+    }
+    if (trimmed.length > 1000) {
+      setCommentError("Comment must not exceed 1000 characters.");
+      return;
+    }
+
+    setSubmittingComment(true);
+    setCommentError(null);
+    try {
+      const newComment = await createComment(ticket.id, trimmed);
+      setTicket((prev) =>
+        prev
+          ? {
+              ...prev,
+              publicComments: [...(prev.publicComments || []), newComment],
+            }
+          : prev
+      );
+      setCommentContent("");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to post comment";
+      setCommentError(message);
+    } finally {
+      setSubmittingComment(false);
+    }
+  };
+
 
   if (!currentRequester) {
     return (
@@ -277,6 +346,22 @@ export const RequesterTicketDetail: React.FC<RequesterTicketDetailProps> = ({
         </button>
       </div>
 
+      {/* Requester Resolution Callout Banner */}
+      {ticket.requesterResolved && (
+        <div
+          className="alert alert-success d-flex align-items-center mb-3 shadow-sm border-0"
+          style={{ backgroundColor: "#E8F5E9", color: "#2E7D32" }}
+        >
+          <span className="me-2 fs-5">✓</span>
+          <div>
+            <strong>You indicated this problem appears resolved.</strong>
+            <span className="ms-2 small text-muted">
+              IT staff has been notified to verify and formally close the ticket.
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Ticket Header & Read-Only Metadata Card */}
       <div className="zg-card p-4 mb-4 shadow-sm">
         <div className="d-flex flex-wrap align-items-center justify-content-between border-bottom pb-3 mb-4 gap-2">
@@ -285,6 +370,20 @@ export const RequesterTicketDetail: React.FC<RequesterTicketDetailProps> = ({
             <h2 className="h4 fw-bold text-dark mb-0">{ticket.ticketNumber}</h2>
           </div>
           <div className="d-flex align-items-center gap-2">
+            {ticket.requesterResolved ? (
+              <span className="badge bg-success text-white px-2 py-1 small">
+                ✓ Marked as Resolved
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-success"
+                onClick={() => setShowResolveModal(true)}
+                disabled={isResolving}
+              >
+                {isResolving ? "Updating..." : "Problem Appears Resolved"}
+              </button>
+            )}
             <span className={getStatusBadgeClass(ticket.currentStatus)}>{ticket.currentStatus}</span>
             <span className={getPriorityBadgeClass(ticket.requestedPriority)}>
               {ticket.requestedPriority} Priority
@@ -318,7 +417,7 @@ export const RequesterTicketDetail: React.FC<RequesterTicketDetailProps> = ({
               type="text"
               readOnly
               className="form-control zg-input-readonly form-control-sm"
-              value={ticket.category?.name || "Unassigned"}
+              value={typeof ticket.category === "object" ? ticket.category?.name : ticket.category || "Unassigned"}
             />
           </div>
           <div className="col-12 col-sm-6 col-md-3">
@@ -327,7 +426,7 @@ export const RequesterTicketDetail: React.FC<RequesterTicketDetailProps> = ({
               type="text"
               readOnly
               className="form-control zg-input-readonly form-control-sm"
-              value={ticket.relatedSystem?.name || "None"}
+              value={typeof ticket.relatedSystem === "object" ? ticket.relatedSystem?.name : ticket.relatedSystem || "None"}
             />
           </div>
 
@@ -394,28 +493,27 @@ export const RequesterTicketDetail: React.FC<RequesterTicketDetailProps> = ({
       {/* Tabs Bar */}
       <ul className="nav nav-tabs mb-4">
         <li className="nav-item">
-          <button className="nav-link active fw-semibold text-success border-bottom-0" type="button">
+          <button
+            className={`nav-link fw-semibold ${activeTab === "attachments" ? "active text-success border-bottom-0" : "text-muted"}`}
+            type="button"
+            onClick={() => setActiveTab("attachments")}
+          >
             📎 Attachments ({activeAttachments.length})
           </button>
         </li>
-        <li className="nav-item" title="Deferred to Lab 3/4">
-          <button className="nav-link text-muted disabled opacity-50" type="button" disabled>
-            💬 Public Comments (0)
-          </button>
-        </li>
-        <li className="nav-item" title="Deferred to Lab 3/4">
-          <button className="nav-link text-muted disabled opacity-50" type="button" disabled>
-            ⚡ Service Actions (0)
-          </button>
-        </li>
-        <li className="nav-item" title="Deferred to Lab 3/4">
-          <button className="nav-link text-muted disabled opacity-50" type="button" disabled>
-            📋 Event Log (1)
+        <li className="nav-item">
+          <button
+            className={`nav-link fw-semibold ${activeTab === "comments" ? "active text-success border-bottom-0" : "text-muted"}`}
+            type="button"
+            onClick={() => setActiveTab("comments")}
+          >
+            💬 Public Comments ({ticket.publicComments?.length || 0})
           </button>
         </li>
       </ul>
 
       {/* Attachments Section */}
+      {activeTab === "attachments" && (
       <div className="zg-card p-4 shadow-sm mb-4">
         <div className="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-2">
           <h3 className="h5 fw-bold text-dark mb-0">Attached Files</h3>
@@ -531,6 +629,123 @@ export const RequesterTicketDetail: React.FC<RequesterTicketDetailProps> = ({
           </div>
         )}
       </div>
+      )}
+
+      {/* Public Comments Section */}
+      {activeTab === "comments" && (
+        <div className="zg-card p-4 shadow-sm mb-4">
+          <h3 className="h5 fw-bold text-dark mb-3">
+            Public Comments ({ticket.publicComments?.length || 0})
+          </h3>
+          <div className="mb-4">
+            {ticket.publicComments && ticket.publicComments.length > 0 ? (
+              ticket.publicComments.map((cmt) => (
+                <div key={cmt.id} className="zg-public-comment p-3 mb-3">
+                  <div className="d-flex justify-content-between align-items-center mb-1">
+                    <span className="fw-bold text-dark small">
+                      {cmt.author?.fullName || "User"}
+                      <span className="badge bg-light text-success border ms-2 small">
+                        {cmt.author?.role === "REQUESTER" ? "Requester" : cmt.author?.role === "IT_STAFF" ? "IT Staff" : "Admin"}
+                      </span>
+                    </span>
+                    <span className="text-muted small">{formatDate(cmt.createdAt)}</span>
+                  </div>
+                  <div className="text-dark small" style={{ whiteSpace: "pre-wrap" }}>
+                    {cmt.content}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="text-muted small fst-italic">No public comments yet.</p>
+            )}
+          </div>
+
+          {/* New Public Comment Form */}
+          <form onSubmit={handlePostComment}>
+            <div className="mb-2">
+              <label htmlFor="requester-comment-input" className="zg-label small">
+                Add a Comment
+              </label>
+              <textarea
+                id="requester-comment-input"
+                rows={3}
+                className={`form-control zg-input ${commentError ? "is-invalid" : ""}`}
+                placeholder="Reply to IT staff or provide additional details..."
+                value={commentContent}
+                onChange={(e) => {
+                  setCommentContent(e.target.value);
+                  if (commentError) setCommentError(null);
+                }}
+                disabled={submittingComment}
+              />
+              {commentError && <div className="zg-error-feedback">{commentError}</div>}
+            </div>
+            <div className="d-flex justify-content-end">
+              <button
+                type="submit"
+                className="btn btn-zg-primary btn-sm px-3"
+                disabled={submittingComment || !commentContent.trim()}
+              >
+                {submittingComment ? "Posting..." : "Post Public Comment"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Problem Appears Resolved Confirmation Modal */}
+      {showResolveModal && (
+        <div
+          className="modal fade show d-block"
+          tabIndex={-1}
+          role="dialog"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.5)" }}
+        >
+          <div className="modal-dialog modal-dialog-centered" role="document">
+            <div className="modal-content shadow">
+              <div className="modal-header border-bottom">
+                <h5 className="modal-title fw-bold text-success">Problem Appears Resolved</h5>
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Close"
+                  onClick={() => setShowResolveModal(false)}
+                  disabled={isResolving}
+                ></button>
+              </div>
+              <div className="modal-body">
+                <p className="text-dark mb-2">
+                  Are you satisfied that the issue described in this ticket has been addressed?
+                </p>
+                <p className="small text-muted mb-0">
+                  This will signal to IT staff that you consider the problem resolved. IT staff will verify and formally update the ticket status.
+                </p>
+                {resolveError && (
+                  <div className="alert alert-danger py-2 px-3 small mt-3 mb-0">{resolveError}</div>
+                )}
+              </div>
+              <div className="modal-footer border-top">
+                <button
+                  type="button"
+                  className="btn btn-zg-outline"
+                  onClick={() => setShowResolveModal(false)}
+                  disabled={isResolving}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-zg-primary"
+                  onClick={handleConfirmResolve}
+                  disabled={isResolving}
+                >
+                  {isResolving ? "Updating..." : "Yes, Problem Appears Resolved"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Soft-Removal Confirmation Modal */}
       {removalTarget && (

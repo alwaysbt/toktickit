@@ -7,11 +7,44 @@ import { generateTicketNumber } from "./utils/ticketNumber.js";
 import { upload } from "./middleware/upload.js";
 import type { Priority, Prisma } from "@prisma/client";
 
+import { authRouter } from "./routes/auth.js";
+import { staffRouter } from "./routes/staff.js";
+import { commentsRouter } from "./routes/comments.js";
+import { notesRouter } from "./routes/notes.js";
+import { adminRouter } from "./routes/admin.js";
+import { extractToken } from "./middleware/auth.js";
+import { verifyToken } from "./utils/jwt.js";
+
 export const app = express();
 
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Global token context extraction middleware
+app.use((req: Request, _res: Response, next: NextFunction) => {
+  const token = extractToken(req);
+  if (token) {
+    const payload = verifyToken(token);
+    if (payload) {
+      req.user = payload;
+    }
+  }
+  next();
+});
+
+// Authentication routes
+app.use("/api/auth", authRouter);
+
+// IT Staff routes
+app.use("/api/staff", staffRouter);
+
+// Ticket Collaboration routes (Public Comments & Internal Notes)
+app.use("/api/tickets", commentsRouter);
+app.use("/api/tickets", notesRouter);
+
+// Administrator routes
+app.use("/api/admin", adminRouter);
 
 // ---------------------------------------------------------------------------
 // Health check
@@ -102,7 +135,7 @@ app.post(
     try {
       const details: { field: string; message: string }[] = [];
 
-      const rawRequesterId = req.body.requesterId;
+      const rawRequesterId = req.user ? req.user.id : req.body.requesterId;
       const rawCategoryId = req.body.categoryId;
       const rawRelatedSystemId = req.body.relatedSystemId;
       const rawPriority = req.body.requestedPriority;
@@ -167,10 +200,9 @@ app.post(
 
       const prisma = getPrisma();
 
-      // Verify Requester exists and is active
-      const requester = await prisma.requesterUser.findUnique({
-        where: { id: requesterId },
-      });
+      // Verify Requester exists and is active (checks User first, fallback to RequesterUser)
+      const requester = (await prisma.user.findUnique({ where: { id: requesterId } })) ||
+        (await prisma.requesterUser.findUnique({ where: { id: requesterId } }));
       if (!requester || !requester.isActive) {
         return res.status(400).json({
           error: "Invalid Requester",
@@ -211,7 +243,9 @@ app.post(
           categoryId,
           relatedSystemId,
           requestedPriority: priority,
+          itPriority: priority,
           currentStatus: "New",
+          requesterResolved: false,
           summary,
           description,
           attachments: {
@@ -227,7 +261,6 @@ app.post(
         include: {
           category: { select: { id: true, name: true } },
           relatedSystem: { select: { id: true, name: true, description: true } },
-          requester: { select: { id: true, name: true, email: true, department: true } },
           attachments: true,
         },
       });
@@ -243,22 +276,26 @@ app.post(
 // GET /api/tickets - Query Paginated Tickets for Selected Requester (Issue 4)
 app.get("/api/tickets", async (req: Request, res: Response) => {
   try {
-    const rawRequesterId = req.query.requesterId || req.headers["x-requester-id"];
-    const requesterId = Number(rawRequesterId);
+    let requesterId: number;
+    if (req.user) {
+      requesterId = req.user.id;
+    } else {
+      const rawRequesterId = req.query.requesterId || req.headers["x-requester-id"];
+      requesterId = Number(rawRequesterId);
 
-    if (!rawRequesterId || isNaN(requesterId)) {
-      return res.status(400).json({
-        error: "Bad Request",
-        message: "requesterId query parameter or X-Requester-Id header is required",
-      });
+      if (!rawRequesterId || isNaN(requesterId)) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "requesterId query parameter or X-Requester-Id header is required",
+        });
+      }
     }
 
     const prisma = getPrisma();
 
-    // Verify requester exists
-    const requester = await prisma.requesterUser.findUnique({
-      where: { id: requesterId },
-    });
+    // Verify requester exists (User or RequesterUser)
+    const requester = (await prisma.user.findUnique({ where: { id: requesterId } })) ||
+      (await prisma.requesterUser.findUnique({ where: { id: requesterId } }));
     if (!requester) {
       return res.status(404).json({
         error: "Not Found",
@@ -370,18 +407,8 @@ app.get("/api/tickets", async (req: Request, res: Response) => {
 app.get("/api/tickets/:id", async (req: Request, res: Response) => {
   try {
     const ticketId = Number(req.params.id);
-    const rawRequesterId = req.query.requesterId || req.headers["x-requester-id"];
-    const requesterId = Number(rawRequesterId);
-
     if (isNaN(ticketId)) {
       return res.status(400).json({ error: "Bad Request", message: "Invalid ticket ID" });
-    }
-
-    if (!rawRequesterId || isNaN(requesterId)) {
-      return res.status(400).json({
-        error: "Bad Request",
-        message: "requesterId query parameter or X-Requester-Id header is required",
-      });
     }
 
     const prisma = getPrisma();
@@ -390,8 +417,14 @@ app.get("/api/tickets/:id", async (req: Request, res: Response) => {
       include: {
         category: { select: { id: true, name: true } },
         relatedSystem: { select: { id: true, name: true, description: true } },
-        requester: { select: { id: true, name: true, email: true, department: true } },
+        requester: { select: { id: true, fullName: true, email: true } },
         attachments: {
+          orderBy: { createdAt: "asc" },
+        },
+        publicComments: {
+          include: {
+            author: { select: { id: true, fullName: true, role: true } },
+          },
           orderBy: { createdAt: "asc" },
         },
       },
@@ -401,18 +434,73 @@ app.get("/api/tickets/:id", async (req: Request, res: Response) => {
       return res.status(404).json({ error: "Not Found", message: "Ticket not found" });
     }
 
-    // Strict Cross-Requester Ownership Check (BR-12 / AC-10)
-    if (ticket.requesterId !== requesterId) {
-      return res.status(403).json({
-        error: "Forbidden",
-        message: "Access denied. You do not have permission to view tickets owned by another requester.",
-      });
+    // Strict Cross-Requester Ownership Check (AC-05 / BR-05)
+    if (req.user) {
+      if (req.user.role === "REQUESTER" && ticket.requesterId !== req.user.id) {
+        return res.status(403).json({
+          error: "Forbidden",
+          message: "Access denied. You do not have permission to view tickets owned by another requester.",
+        });
+      }
+    } else {
+      const rawRequesterId = req.query.requesterId || req.headers["x-requester-id"];
+      const requesterId = Number(rawRequesterId);
+      if (!rawRequesterId || isNaN(requesterId)) {
+        return res.status(400).json({
+          error: "Bad Request",
+          message: "requesterId query parameter or X-Requester-Id header is required",
+        });
+      }
+      if (ticket.requesterId !== requesterId) {
+        return res.status(403).json({
+          error: "Forbidden",
+          message: "Access denied. You do not have permission to view tickets owned by another requester.",
+        });
+      }
     }
 
     return res.status(200).json(ticket);
   } catch (err) {
     console.error("Error fetching ticket detail:", err);
     return res.status(500).json({ error: "Internal Server Error", message: "Failed to fetch ticket detail" });
+  }
+});
+
+// PATCH /api/tickets/:id/resolve-intent - Requester indicates problem resolved (FR-07 / AC-07)
+app.patch("/api/tickets/:id/resolve-intent", async (req: Request, res: Response) => {
+  try {
+    const ticketId = Number(req.params.id);
+    if (isNaN(ticketId)) {
+      return res.status(400).json({ error: "Bad Request", message: "Invalid ticket ID" });
+    }
+
+    const requesterId = req.user ? req.user.id : Number(req.body.requesterId || req.headers["x-requester-id"]);
+    const prisma = getPrisma();
+    const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
+
+    if (!ticket) {
+      return res.status(404).json({ error: "Not Found", message: "Ticket not found" });
+    }
+
+    if (ticket.requesterId !== requesterId) {
+      console.log("DEBUG resolve-intent mismatch:", { ticketRequesterId: ticket.requesterId, requesterId, user: req.user });
+      return res.status(403).json({ error: "Forbidden", message: "Access denied" });
+    }
+
+    const updated = await prisma.ticket.update({
+      where: { id: ticketId },
+      data: { requesterResolved: true },
+    });
+
+    return res.status(200).json({
+      id: updated.id,
+      ticketNumber: updated.ticketNumber,
+      requesterResolved: updated.requesterResolved,
+      message: "Resolution intent recorded",
+    });
+  } catch (err) {
+    console.error("Error recording resolution intent:", err);
+    return res.status(500).json({ error: "Internal Server Error", message: "Failed to record resolution intent" });
   }
 });
 

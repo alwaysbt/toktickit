@@ -184,3 +184,60 @@ body {
   background-color: #B71C1C;
   color: #FFFFFF;
 }
+
+.zg-badge-open {
+  background-color: #E3F2FD;
+  color: #1565C0;
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 12px;
+}
+
+.zg-badge-waiting {
+  background-color: #EDE7F6;
+  color: #5E35B1;
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 12px;
+}
+
+.zg-badge-closed {
+  background-color: #ECEFF1;
+  color: #546E7A;
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 12px;
+}
+
+.zg-badge-cancelled {
+  background-color: #FFEBEE;
+  color: #C62828;
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 12px;
+}
+
+.zg-badge-reopened {
+  background-color: #FCE4EC;
+  color: #AD1457;
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 12px;
+}
+
+.zg-public-comment {
+  background-color: #EAF6EF;
+  border: 1px solid #C8E6C9;
+  border-radius: 8px;
+}
+
+.zg-internal-note {
+  background-color: #FFF8E1;
+  border: 1px solid #FFE082;
+  border-radius: 8px;
+}

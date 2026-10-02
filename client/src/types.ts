@@ -1,3 +1,31 @@
+export type Role = "REQUESTER" | "IT_STAFF" | "ADMINISTRATOR";
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  fullName: string;
+  role: Role;
+  mustChangePassword: boolean;
+}
+
+export interface StaffUser {
+  id: number;
+  fullName: string;
+  email: string;
+  role: Role;
+}
+
+export interface AdminUser {
+  id: number;
+  fullName: string;
+  email: string;
+  role: Role;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface RequesterUser {
   id: number;
   name: string;
@@ -32,21 +60,81 @@ export interface Attachment {
   createdAt: string;
 }
 
+export interface PublicComment {
+  id: number;
+  ticketId: number;
+  content: string;
+  createdAt: string;
+  author: {
+    id: number;
+    fullName: string;
+    role: Role;
+  };
+}
+
+export interface InternalNote {
+  id: number;
+  ticketId: number;
+  content: string;
+  createdAt: string;
+  author: {
+    id: number;
+    fullName: string;
+    role: Role;
+  };
+}
+
 export interface Ticket {
   id: number;
   ticketNumber: string;
   requesterId: number;
-  requester?: RequesterUser;
+  requester?: {
+    id: number;
+    fullName?: string;
+    name?: string;
+    email: string;
+    department?: string;
+  };
+  ownerId?: number | null;
+  owner?: {
+    id: number;
+    fullName: string;
+    email: string;
+  } | null;
   categoryId: number;
-  category?: Category;
+  category?: Category | string;
   relatedSystemId: number;
-  relatedSystem?: RelatedSystem;
+  relatedSystem?: RelatedSystem | string | null;
   summary: string;
   description: string;
   requestedPriority: Priority;
+  itPriority?: Priority;
   currentStatus: string;
+  requesterResolved?: boolean;
   attachmentCount?: number;
   attachments?: Attachment[];
+  publicComments?: PublicComment[];
+  internalNotes?: InternalNote[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface StaffQueueQueryParams {
+  search?: string;
+  status?: string;
+  requestedPriority?: string;
+  itPriority?: string;
+  ownerId?: string | number;
+  sortBy?: string;
+  sortOrder?: "asc" | "desc";
+  page?: number;
+  pageSize?: number;
+}
+
+export interface PaginatedStaffTickets {
+  items: Ticket[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }

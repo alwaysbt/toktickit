@@ -17,3 +17,7 @@ server/prisma/*.db
 skills-lock.json
 uploads/
 server/uploads/
+
+# test results & playwright
+test-results/
+playwright-report/
