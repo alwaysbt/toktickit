@@ -88,3 +88,80 @@ TokTickIT Lab 3 follows a strict **Spec-Driven Development (Spec DD)** and **Tes
 | **AC-23** (Inline Field Validation Placement) | `UI-01`, `UI-02`, `UI-06` |
 | **AC-24** (Busy Submit State & Spinner) | `UI-01`, `UI-02`, `UI-06` |
 | **AC-25** (Lab 2 Data & Schema Continuity) | `API-08`, `API-09`, `API-12` |
+
+---
+
+## 4. Final Passing Test Execution Evidence
+
+All test tiers (Unit, API, UI Component, and End-to-End) pass with 100% success rate:
+
+### 4.1. Server API & Integration Tests (Vitest + Supertest)
+```
+> toktickit-server@1.0.0 test
+> vitest run
+
+ RUN  v2.1.9 E:/CPE334/toktickit/server
+
+ ✓ tests/lab-03/staff-ticket-detail.api.test.ts (10 tests) 601ms
+ ✓ tests/lab-03/staff-queue.api.test.ts (5 tests) 539ms
+ ✓ tests/lab-03/users-admin.api.test.ts (8 tests) 741ms
+ ✓ tests/lab-03/comments-notes.api.test.ts (5 tests) 494ms
+ ✓ tests/lab-03/auth.api.test.ts (7 tests) 844ms
+ ✓ tests/lab-02/my-tickets.api.test.ts (5 tests) 132ms
+ ✓ tests/lab-03/authorization.api.test.ts (3 tests) 422ms
+ ✓ tests/lab-02/attachments.api.test.ts (6 tests) 149ms
+ ✓ tests/lab-02/create-ticket.api.test.ts (4 tests) 110ms
+ ✓ tests/lab-02/ticket-detail.api.test.ts (3 tests) 99ms
+ ✓ tests/lab-02/requesters.api.test.ts (1 test) 50ms
+ ✓ tests/lab-02/related-systems.api.test.ts (1 test) 50ms
+ ✓ tests/lab-01/health.test.ts (1 test) 19ms
+ ✓ tests/lab-01/categories.test.ts (1 test) 46ms
+
+ Test Files  14 passed (14)
+      Tests  60 passed (60)
+   Duration  13.23s
+```
+
+### 4.2. Client UI Component Tests (Vitest + React Testing Library)
+```
+> toktickit-client@1.0.0 test
+> vitest run
+
+ RUN  v2.1.9 E:/CPE334/toktickit/client
+
+ ✓ tests/lab-03/StaffTicketDetail.test.tsx (7 tests) 1265ms
+ ✓ tests/lab-03/UserManagement.test.tsx (6 tests) 1937ms
+ ✓ tests/lab-02/RequesterTicketDetail.test.tsx (4 tests) 847ms
+ ✓ tests/lab-03/StaffTicketQueue.test.tsx (5 tests) 565ms
+ ✓ tests/lab-02/CreateTicket.test.tsx (3 tests) 3461ms
+ ✓ tests/lab-02/MyTickets.test.tsx (2 tests) 431ms
+ ✓ tests/lab-03/ChangePassword.test.tsx (3 tests) 2247ms
+ ✓ tests/lab-03/Login.test.tsx (4 tests) 1509ms
+ ✓ tests/lab-02/RequesterSelector.test.tsx (1 test) 340ms
+ ✓ tests/lab-01/App.test.tsx (3 tests) 162ms
+
+ Test Files  10 passed (10)
+      Tests  38 passed (38)
+   Duration  44.77s
+```
+
+### 4.3. End-to-End User Journey Tests (Playwright)
+```
+> toktickit@1.0.0 test:e2e
+> playwright test e2e/lab-03/authentication.spec.ts e2e/lab-03/staff-ticket-flow.spec.ts e2e/lab-03/user-administration.spec.ts
+
+Running 7 tests using 1 worker
+
+  ok 1 [chrome] › e2e/lab-03/authentication.spec.ts:10:7 › TC-AUTH-01: Valid login displays authenticated shell (681ms)
+  ok 2 [chrome] › e2e/lab-03/authentication.spec.ts:27:7 › TC-AUTH-02: Invalid credentials display safe error message (442ms)
+  ok 3 [chrome] › e2e/lab-03/authentication.spec.ts:38:7 › TC-AUTH-03: Inactive account login fails safely with generic error (357ms)
+  ok 4 [chrome] › e2e/lab-03/authentication.spec.ts:49:7 › TC-AUTH-04: User logout clears session and returns to login barrier (674ms)
+  ok 5 [chrome] › e2e/lab-03/authentication.spec.ts:70:7 › TC-AUTH-05: Mandatory password change blocks access until updated (1.3s)
+  ok 6 [chrome] › e2e/lab-03/staff-ticket-flow.spec.ts:7:7 › Complete End-to-End Triage, Ownership, Notes, Comments, Resolution (2.8s)
+  ok 7 [chrome] › e2e/lab-03/user-administration.spec.ts:9:7 › User Listing, Search, Filter, Provisioning, Edit, Password Reset, Safety Invariants (2.0s)
+
+  7 passed (9.3s)
+```
+
+**Total Automated Tests:** 105 tests across 27 test suites, 100% passing.
+
