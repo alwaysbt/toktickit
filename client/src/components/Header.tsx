@@ -2,7 +2,7 @@ import React from "react";
 import { useAuth } from "../context/AuthContext";
 import { useRequester } from "../context/RequesterContext";
 
-export type TabType = "my-tickets" | "create-ticket" | "staff-queue" | "user-admin" | "system-check";
+export type TabType = "dashboard" | "my-tickets" | "create-ticket" | "staff-queue" | "user-admin" | "system-check";
 
 interface HeaderProps {
   activeTab: TabType;
@@ -54,7 +54,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange }) => {
           <div
             className="d-flex align-items-center me-4 cursor-pointer"
             style={{ cursor: "pointer" }}
-            onClick={() => onTabChange(user?.role === "IT_STAFF" ? "staff-queue" : "my-tickets")}
+            onClick={() => onTabChange("dashboard")}
           >
             <span className="fs-4 fw-bold text-white me-2">TokTickIT</span>
             <span className="badge bg-white text-success fw-normal d-none d-sm-inline-block">
@@ -66,6 +66,13 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange }) => {
             {/* Requester Tabs */}
             {(!user || user.role === "REQUESTER") && (
               <>
+                <button
+                  type="button"
+                  className={`nav-link text-white ${activeTab === "dashboard" ? "active bg-success" : ""}`}
+                  onClick={() => onTabChange("dashboard")}
+                >
+                  Dashboard
+                </button>
                 <button
                   type="button"
                   className={`nav-link text-white ${activeTab === "my-tickets" ? "active bg-success" : ""}`}
@@ -88,10 +95,17 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange }) => {
               <>
                 <button
                   type="button"
+                  className={`nav-link text-white ${activeTab === "dashboard" ? "active bg-success" : ""}`}
+                  onClick={() => onTabChange("dashboard")}
+                >
+                  Dashboard
+                </button>
+                <button
+                  type="button"
                   className={`nav-link text-white ${activeTab === "staff-queue" ? "active bg-success" : ""}`}
                   onClick={() => onTabChange("staff-queue")}
                 >
-                  My Queue
+                  Ticket Queue
                 </button>
                 <button
                   type="button"
@@ -108,10 +122,10 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange }) => {
               <>
                 <button
                   type="button"
-                  className={`nav-link text-white ${activeTab === "user-admin" ? "active bg-success" : ""}`}
-                  onClick={() => onTabChange("user-admin")}
+                  className={`nav-link text-white ${activeTab === "dashboard" ? "active bg-success" : ""}`}
+                  onClick={() => onTabChange("dashboard")}
                 >
-                  User Management
+                  Dashboard
                 </button>
                 <button
                   type="button"
@@ -119,6 +133,13 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, onTabChange }) => {
                   onClick={() => onTabChange("staff-queue")}
                 >
                   Ticket Queue
+                </button>
+                <button
+                  type="button"
+                  className={`nav-link text-white ${activeTab === "user-admin" ? "active bg-success" : ""}`}
+                  onClick={() => onTabChange("user-admin")}
+                >
+                  User Management
                 </button>
               </>
             )}

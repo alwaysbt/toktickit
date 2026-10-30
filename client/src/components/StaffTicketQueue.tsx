@@ -4,15 +4,20 @@ import type { Ticket, Priority } from "../types";
 
 interface StaffTicketQueueProps {
   onSelectTicket: (ticketId: number) => void;
+  initialFilters?: {
+    ownerId?: string;
+    status?: string;
+    itPriority?: string;
+  };
 }
 
-export const StaffTicketQueue: React.FC<StaffTicketQueueProps> = ({ onSelectTicket }) => {
+export const StaffTicketQueue: React.FC<StaffTicketQueueProps> = ({ onSelectTicket, initialFilters }) => {
   // Query parameters
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [selectedStatus, setSelectedStatus] = useState<string>("");
-  const [selectedItPriority, setSelectedItPriority] = useState<string>("");
+  const [selectedStatus, setSelectedStatus] = useState<string>(initialFilters?.status || "");
+  const [selectedItPriority, setSelectedItPriority] = useState<string>(initialFilters?.itPriority || "");
   const [selectedReqPriority, setSelectedReqPriority] = useState<string>("");
-  const [selectedOwnerId, setSelectedOwnerId] = useState<string>("");
+  const [selectedOwnerId, setSelectedOwnerId] = useState<string>(initialFilters?.ownerId || "");
   const [sortBy, setSortBy] = useState<string>("createdAt");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [currentPage, setCurrentPage] = useState<number>(1);
