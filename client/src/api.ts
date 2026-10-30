@@ -437,16 +437,41 @@ export async function updateTicketPriority(
 
 export async function updateTicketStatus(
   ticketId: number,
-  currentStatus: string
+  currentStatus: string,
+  expectedUpdatedAt?: string
 ): Promise<Ticket> {
   const res = await fetch(`${API_URL}/api/staff/tickets/${ticketId}/status`, {
     method: "PATCH",
     headers: getAuthHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ currentStatus }),
+    body: JSON.stringify({ currentStatus, expectedUpdatedAt }),
   });
+  if (res.status === 409) {
+    const errorData = await res.json().catch(() => ({}));
+    const err = new Error(
+      errorData.message ||
+        "Conflict: This ticket has been modified by another user. Please reload the latest ticket status."
+    ) as Error & { isConflict: boolean; status: number };
+    err.isConflict = true;
+    err.status = 409;
+    throw err;
+  }
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
     throw new Error(errorData.message || "Failed to update ticket status");
+  }
+  return res.json();
+}
+
+export async function requesterResolveTicket(
+  ticketId: number
+): Promise<{ id: number; currentStatus: string; requesterResolved: boolean; message: string }> {
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/requester-resolve`, {
+    method: "POST",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to indicate resolution");
   }
   return res.json();
 }

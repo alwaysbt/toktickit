@@ -192,7 +192,7 @@ describe("StaffTicketDetail Component Tests (UI-04 / AC-10, AC-11, AC-12)", () =
     const confirmBtn = screen.getByRole("button", { name: /Confirm Resolved/i });
     await user.click(confirmBtn);
 
-    expect(updateStatusSpy).toHaveBeenCalledWith(101, "Resolved");
+    expect(updateStatusSpy).toHaveBeenCalledWith(101, "Resolved", expect.anything());
   });
 
   it("displays Requester Resolution banner when requesterResolved is true", async () => {

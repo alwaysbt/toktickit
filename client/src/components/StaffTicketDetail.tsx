@@ -20,9 +20,9 @@ interface StaffTicketDetailProps {
 
 const PERMITTED_STATUS_TRANSITIONS: Record<string, string[]> = {
   New: ["Open", "Cancelled"],
-  Open: ["In Progress", "Cancelled"],
+  Open: ["In Progress", "Waiting for Requester", "Resolved", "Cancelled"],
   "In Progress": ["Waiting for Requester", "Resolved", "Cancelled"],
-  "Waiting for Requester": ["In Progress", "Cancelled"],
+  "Waiting for Requester": ["In Progress", "Resolved", "Cancelled"],
   Resolved: ["Closed", "Reopened"],
   Closed: ["Reopened"],
   Reopened: ["In Progress", "Cancelled"],
@@ -53,6 +53,10 @@ export const StaffTicketDetail: React.FC<StaffTicketDetailProps> = ({
   const [statusMsg, setStatusMsg] = useState<{ text: string; isError: boolean } | null>(null);
   const [pendingStatus, setPendingStatus] = useState<string | null>(null);
   const [showStatusConfirm, setShowStatusConfirm] = useState<boolean>(false);
+
+  // Stale update / Concurrency conflict state (AC-08 / BR-09)
+  const [conflictModalOpen, setConflictModalOpen] = useState<boolean>(false);
+  const [conflictMessage, setConflictMessage] = useState<string>("");
 
   // Collaboration state
   const [collabTab, setCollabTab] = useState<"comments" | "notes">("comments");
@@ -214,12 +218,32 @@ export const StaffTicketDetail: React.FC<StaffTicketDetailProps> = ({
     setUpdatingStatus(true);
     setStatusMsg(null);
     try {
-      const updated = await updateTicketStatus(ticket.id, newStatus);
-      setTicket((prev) => (prev ? { ...prev, currentStatus: updated.currentStatus } : prev));
+      const updated = await updateTicketStatus(ticket.id, newStatus, ticket.updatedAt);
+      setTicket((prev) =>
+        prev
+          ? {
+              ...prev,
+              currentStatus: updated.currentStatus,
+              updatedAt: updated.updatedAt,
+              requesterResolved: updated.requesterResolved ?? prev.requesterResolved,
+            }
+          : prev
+      );
       setStatusMsg({ text: `Status updated to ${newStatus}.`, isError: false });
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to update status";
-      setStatusMsg({ text: message, isError: true });
+      const isConflict =
+        (err as any)?.isConflict ||
+        (err as any)?.status === 409 ||
+        message.toLowerCase().includes("conflict") ||
+        message.toLowerCase().includes("another user");
+
+      if (isConflict) {
+        setConflictMessage(message);
+        setConflictModalOpen(true);
+      } else {
+        setStatusMsg({ text: message, isError: true });
+      }
     } finally {
       setUpdatingStatus(false);
       setShowStatusConfirm(false);
@@ -325,7 +349,11 @@ export const StaffTicketDetail: React.FC<StaffTicketDetailProps> = ({
 
   const activeAttachments = ticket.attachments?.filter((a) => !a.isRemoved) || [];
   const removedAttachments = ticket.attachments?.filter((a) => a.isRemoved) || [];
-  const allowedTransitions = PERMITTED_STATUS_TRANSITIONS[ticket.currentStatus] || [];
+  const rawTransitions = PERMITTED_STATUS_TRANSITIONS[ticket.currentStatus] || [];
+  const allowedTransitions =
+    ticket.currentStatus === "Closed" && currentUser?.role !== "ADMINISTRATOR"
+      ? []
+      : rawTransitions;
   const isOwnerCurrent = ticket.ownerId === currentUser?.id;
 
   return (
@@ -359,6 +387,7 @@ export const StaffTicketDetail: React.FC<StaffTicketDetailProps> = ({
         <div
           className="alert alert-success d-flex align-items-center mb-3 shadow-sm border-0"
           style={{ backgroundColor: "#E8F5E9", color: "#2E7D32" }}
+          data-testid="advisory-resolution-banner"
         >
           <span className="me-2 fs-5">✓</span>
           <div>
@@ -850,6 +879,52 @@ export const StaffTicketDetail: React.FC<StaffTicketDetailProps> = ({
                   disabled={updatingStatus}
                 >
                   {updatingStatus ? "Updating..." : `Confirm ${pendingStatus}`}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Optimistic Concurrency Conflict Modal (AC-08 / BR-09 / UI-05) */}
+      {conflictModalOpen && (
+        <div
+          className="modal fade show d-block"
+          tabIndex={-1}
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.65)" }}
+          role="dialog"
+          aria-modal="true"
+          data-testid="conflict-modal"
+        >
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content shadow border-danger">
+              <div className="modal-header bg-light border-bottom py-3">
+                <h5 className="modal-title fw-bold text-danger d-flex align-items-center gap-2 mb-0">
+                  <span>⚠️</span>
+                  <span>Ticket Updated by Another User</span>
+                </h5>
+              </div>
+              <div className="modal-body py-4">
+                <p className="text-dark mb-2 fw-semibold">
+                  {conflictMessage ||
+                    "This ticket has been updated by another user while you were viewing it. Please reload the ticket to view the latest status before making changes."}
+                </p>
+                <div className="small text-muted fst-italic">
+                  Reloading will refresh the ticket state, ownership, and activity stream.
+                </div>
+              </div>
+              <div className="modal-footer border-top py-3">
+                <button
+                  type="button"
+                  className="btn btn-zg-primary px-4"
+                  data-testid="reload-ticket-button"
+                  onClick={async () => {
+                    setConflictModalOpen(false);
+                    await loadData();
+                  }}
+                  style={{ minHeight: 44 }}
+                >
+                  Reload Ticket
                 </button>
               </div>
             </div>

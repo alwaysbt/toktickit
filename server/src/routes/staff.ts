@@ -336,19 +336,19 @@ staffRouter.patch("/tickets/:id/priority", async (req: Request, res: Response) =
   }
 });
 
-// Permitted status transitions matrix (BR-11)
-const PERMITTED_TRANSITIONS: Record<string, string[]> = {
+// Permitted status transitions matrix (BR-07 / FR-06)
+export const PERMITTED_TRANSITIONS: Record<string, string[]> = {
   "new": ["open", "cancelled"],
-  "open": ["in progress", "cancelled"],
+  "open": ["in progress", "waiting for requester", "resolved", "cancelled"],
   "in progress": ["waiting for requester", "resolved", "cancelled"],
-  "waiting for requester": ["in progress", "cancelled"],
+  "waiting for requester": ["in progress", "resolved", "cancelled"],
   "resolved": ["closed", "reopened"],
   "closed": ["reopened"],
   "reopened": ["in progress", "cancelled"],
   "cancelled": [],
 };
 
-const STATUS_CANONICAL: Record<string, string> = {
+export const STATUS_CANONICAL: Record<string, string> = {
   "new": "New",
   "open": "Open",
   "in progress": "In Progress",
@@ -359,17 +359,18 @@ const STATUS_CANONICAL: Record<string, string> = {
   "cancelled": "Cancelled",
 };
 
-// PATCH /api/staff/tickets/:id/status - Status transitions
-staffRouter.patch("/tickets/:id/status", async (req: Request, res: Response) => {
+// Core status update handler supporting concurrency check (BR-07, BR-08, BR-09)
+export async function handleStatusUpdate(req: Request, res: Response) {
   try {
     const ticketId = parseInt(req.params.id, 10);
     if (isNaN(ticketId)) {
       return res.status(400).json({ error: "BadRequest", message: "Invalid ticket ID" });
     }
 
-    const { currentStatus } = req.body || {};
-    if (!currentStatus || typeof currentStatus !== "string") {
-      return res.status(400).json({ error: "BadRequest", message: "Current status is required" });
+    const { currentStatus, status, expectedUpdatedAt } = req.body || {};
+    const rawTarget = currentStatus || status;
+    if (!rawTarget || typeof rawTarget !== "string") {
+      return res.status(400).json({ error: "BadRequest", message: "Target status is required" });
     }
 
     const prisma = getPrisma();
@@ -378,26 +379,59 @@ staffRouter.patch("/tickets/:id/status", async (req: Request, res: Response) => 
       return res.status(404).json({ error: "NotFound", message: "Ticket not found" });
     }
 
+    // Optimistic Concurrency Control (BR-09 / FR-08 / AC-08)
+    if (expectedUpdatedAt && typeof expectedUpdatedAt === "string") {
+      const serverIso = ticket.updatedAt.toISOString();
+      if (serverIso !== expectedUpdatedAt) {
+        return res.status(409).json({
+          error: "Conflict",
+          message: "This ticket has been modified by another user. Please reload the latest ticket status before making changes.",
+          details: {
+            serverUpdatedAt: serverIso,
+            expectedUpdatedAt,
+          },
+        });
+      }
+    }
+
     const fromKey = ticket.currentStatus.toLowerCase();
-    const toKey = currentStatus.trim().toLowerCase();
+    const toKey = rawTarget.trim().toLowerCase();
 
     const allowedTransitions = PERMITTED_TRANSITIONS[fromKey] || [];
     if (!allowedTransitions.includes(toKey)) {
       return res.status(400).json({
         error: "IllegalStatusTransition",
-        message: `Status transition from '${ticket.currentStatus}' to '${currentStatus}' is not permitted.`,
+        message: `Status transition from '${ticket.currentStatus}' to '${rawTarget}' is not permitted.`,
       });
     }
 
-    const targetStatus = STATUS_CANONICAL[toKey] || currentStatus.trim();
+    // Reopening a closed ticket requires Administrator role (BR-07)
+    if (fromKey === "closed" && toKey === "reopened" && req.user?.role !== "ADMINISTRATOR") {
+      return res.status(403).json({
+        error: "Forbidden",
+        message: "Only Administrators are authorized to reopen a closed ticket.",
+      });
+    }
+
+    const targetStatus = STATUS_CANONICAL[toKey] || rawTarget.trim();
     const updated = await prisma.ticket.update({
       where: { id: ticketId },
       data: { currentStatus: targetStatus },
     });
 
-    res.status(200).json(updated);
+    return res.status(200).json({
+      id: updated.id,
+      ticketNumber: updated.ticketNumber,
+      currentStatus: updated.currentStatus,
+      requesterResolved: updated.requesterResolved,
+      updatedAt: updated.updatedAt.toISOString(),
+    });
   } catch (err) {
     console.error("Error updating ticket status:", err);
-    res.status(500).json({ error: "InternalServerError", message: "Failed to update ticket status" });
+    return res.status(500).json({ error: "InternalServerError", message: "Failed to update ticket status" });
   }
-});
+}
+
+// PATCH /api/staff/tickets/:id/status - Status transitions
+staffRouter.patch("/tickets/:id/status", handleStatusUpdate);
+
