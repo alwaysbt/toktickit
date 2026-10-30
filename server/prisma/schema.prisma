@@ -54,6 +54,7 @@ model User {
   assignedTickets    Ticket[]         @relation("TicketOwner")
   publicComments     PublicComment[]
   internalNotes      InternalNote[]
+  actionsTaken       ActionTaken[]
 
   @@index([role, isActive])
 }
@@ -89,6 +90,7 @@ model Ticket {
   attachments       Attachment[]
   publicComments    PublicComment[]
   internalNotes     InternalNote[]
+  actionsTaken      ActionTaken[]
 
   @@index([requesterId, createdAt])
   @@index([ownerId])
@@ -135,3 +137,23 @@ model InternalNote {
 
   @@index([ticketId])
 }
+
+model ActionTaken {
+  id                Int      @id @default(autoincrement())
+  ticketId          Int
+  ticket            Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  performedById     Int
+  performedBy       User     @relation(fields: [performedById], references: [id])
+  actionDateTime    DateTime @default(now())
+  actionDescription String
+  result            String
+  followUpRequired  Boolean  @default(false)
+  followUpNote      String?
+  attachmentNotes   String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([ticketId, actionDateTime])
+  @@index([performedById])
+}
+

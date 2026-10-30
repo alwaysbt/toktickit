@@ -12,6 +12,7 @@ import { staffRouter } from "./routes/staff.js";
 import { commentsRouter } from "./routes/comments.js";
 import { notesRouter } from "./routes/notes.js";
 import { adminRouter } from "./routes/admin.js";
+import { actionsTakenRouter } from "./routes/actionsTaken.js";
 import { extractToken } from "./middleware/auth.js";
 import { verifyToken } from "./utils/jwt.js";
 
@@ -39,9 +40,10 @@ app.use("/api/auth", authRouter);
 // IT Staff routes
 app.use("/api/staff", staffRouter);
 
-// Ticket Collaboration routes (Public Comments & Internal Notes)
+// Ticket Collaboration routes (Public Comments, Internal Notes & Actions Taken)
 app.use("/api/tickets", commentsRouter);
 app.use("/api/tickets", notesRouter);
+app.use("/api/tickets", actionsTakenRouter);
 
 // Administrator routes
 app.use("/api/admin", adminRouter);
@@ -426,6 +428,12 @@ app.get("/api/tickets/:id", async (req: Request, res: Response) => {
             author: { select: { id: true, fullName: true, role: true } },
           },
           orderBy: { createdAt: "asc" },
+        },
+        actionsTaken: {
+          include: {
+            performedBy: { select: { id: true, fullName: true, email: true, role: true } },
+          },
+          orderBy: { actionDateTime: "asc" },
         },
       },
     });
