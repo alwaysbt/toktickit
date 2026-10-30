@@ -218,6 +218,12 @@ staffRouter.get("/tickets/:id", async (req: Request, res: Response) => {
           },
           orderBy: { createdAt: "asc" },
         },
+        actionsTaken: {
+          include: {
+            performedBy: { select: { id: true, fullName: true, email: true, role: true } },
+          },
+          orderBy: { actionDateTime: "asc" },
+        },
       },
     });
 
@@ -246,6 +252,7 @@ staffRouter.get("/tickets/:id", async (req: Request, res: Response) => {
       attachments: ticket.attachments,
       publicComments: ticket.publicComments,
       internalNotes: ticket.internalNotes,
+      actionsTaken: ticket.actionsTaken,
     });
   } catch (err) {
     console.error("Error retrieving staff ticket detail:", err);
