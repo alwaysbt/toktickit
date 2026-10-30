@@ -13,6 +13,8 @@ import type {
   InternalNote,
   StaffQueueQueryParams,
   PaginatedStaffTickets,
+  ActionTaken,
+  CreateActionTakenPayload,
 } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
@@ -30,6 +32,8 @@ export type {
   InternalNote,
   StaffQueueQueryParams,
   PaginatedStaffTickets,
+  ActionTaken,
+  CreateActionTakenPayload,
 };
 
 const TOKEN_KEY = "toktickit_auth_token";
@@ -578,5 +582,62 @@ export async function resetUserPassword(id: number, newInitialPassword: string):
 
   return body;
 }
+
+// ---------------------------------------------------------------------------
+// Actions Taken API Calls (Lab 4 Sprint)
+// ---------------------------------------------------------------------------
+
+export async function fetchActionsTaken(ticketId: number): Promise<ActionTaken[]> {
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/actions-taken`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to retrieve actions taken");
+  }
+
+  return res.json();
+}
+
+export async function createActionTaken(
+  ticketId: number,
+  data: CreateActionTakenPayload
+): Promise<ActionTaken> {
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/actions-taken`, {
+    method: "POST",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(data),
+  });
+
+  const body = await res.json();
+  if (!res.ok) {
+    const errorMsg = body.details?.map((d: { message: string }) => d.message).join(", ") || body.message || "Failed to record action taken";
+    throw new Error(errorMsg);
+  }
+
+  return body;
+}
+
+export async function updateActionTaken(
+  ticketId: number,
+  actionId: number,
+  data: CreateActionTakenPayload
+): Promise<ActionTaken> {
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/actions-taken/${actionId}`, {
+    method: "PUT",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(data),
+  });
+
+  const body = await res.json();
+  if (!res.ok) {
+    const errorMsg = body.details?.map((d: { message: string }) => d.message).join(", ") || body.message || "Failed to update action taken";
+    throw new Error(errorMsg);
+  }
+
+  return body;
+}
+
 
 

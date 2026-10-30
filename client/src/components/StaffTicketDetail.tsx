@@ -11,6 +11,7 @@ import {
   getAttachmentDownloadUrl,
 } from "../api";
 import type { Ticket, StaffUser, Priority } from "../types";
+import { ActionsTakenSection } from "./ActionsTakenSection";
 
 interface StaffTicketDetailProps {
   ticketId: number;
@@ -511,6 +512,25 @@ export const StaffTicketDetail: React.FC<StaffTicketDetailProps> = ({
               </ul>
             )}
           </div>
+
+          {/* Actions Taken Section (Lab 4 Sprint) */}
+          <ActionsTakenSection
+            ticketId={ticket.id}
+            initialActions={ticket.actionsTaken}
+            canManage={true}
+            currentUser={
+              currentUser
+                ? {
+                    id: currentUser.id,
+                    fullName: currentUser.fullName,
+                    role: currentUser.role,
+                  }
+                : null
+            }
+            onActionsUpdated={(newActions) => {
+              setTicket((prev) => (prev ? { ...prev, actionsTaken: newActions } : prev));
+            }}
+          />
 
           {/* Collaboration Stream (Public Comments vs Internal Notes) */}
           <div className="zg-card shadow-sm mb-4">
