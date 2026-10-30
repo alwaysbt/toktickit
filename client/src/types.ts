@@ -84,6 +84,35 @@ export interface InternalNote {
   };
 }
 
+export interface ActionTaken {
+  id: number;
+  ticketId: number;
+  performedById: number;
+  performedBy: {
+    id: number;
+    fullName: string;
+    email?: string;
+    role: Role;
+  };
+  actionDateTime: string;
+  actionDescription: string;
+  result: string;
+  followUpRequired: boolean;
+  followUpNote?: string | null;
+  attachmentNotes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateActionTakenPayload {
+  actionDescription: string;
+  result: string;
+  followUpRequired?: boolean;
+  followUpNote?: string | null;
+  attachmentNotes?: string | null;
+  actionDateTime?: string;
+}
+
 export interface Ticket {
   id: number;
   ticketNumber: string;
@@ -115,6 +144,7 @@ export interface Ticket {
   attachments?: Attachment[];
   publicComments?: PublicComment[];
   internalNotes?: InternalNote[];
+  actionsTaken?: ActionTaken[];
   createdAt: string;
   updatedAt: string;
 }
