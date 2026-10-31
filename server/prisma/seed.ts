@@ -84,6 +84,7 @@ async function main() {
         fullName: u.fullName,
         role: u.role,
         isActive: u.isActive,
+        passwordHash: defaultPasswordHash,
         mustChangePassword: u.mustChangePassword ?? false,
       },
       create: {
