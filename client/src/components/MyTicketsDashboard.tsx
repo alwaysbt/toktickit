@@ -6,11 +6,13 @@ import type { Ticket, Category } from "../types";
 interface MyTicketsDashboardProps {
   onCreateTicket: () => void;
   onSelectTicket?: (ticketId: number) => void;
+  initialStatus?: string;
 }
 
 export const MyTicketsDashboard: React.FC<MyTicketsDashboardProps> = ({
   onCreateTicket,
   onSelectTicket,
+  initialStatus,
 }) => {
   const { currentRequester, openSelector } = useRequester();
 
@@ -21,7 +23,7 @@ export const MyTicketsDashboard: React.FC<MyTicketsDashboardProps> = ({
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | "">("");
   const [selectedPriority, setSelectedPriority] = useState<string>("");
-  const [selectedStatus, setSelectedStatus] = useState<string>("");
+  const [selectedStatus, setSelectedStatus] = useState<string>(initialStatus || "");
   const [currentPage, setCurrentPage] = useState<number>(1);
   const pageSize = 8;
 

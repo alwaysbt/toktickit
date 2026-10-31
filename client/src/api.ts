@@ -13,6 +13,10 @@ import type {
   InternalNote,
   StaffQueueQueryParams,
   PaginatedStaffTickets,
+  ActionTaken,
+  CreateActionTakenPayload,
+  RequesterDashboardData,
+  StaffDashboardData,
 } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
@@ -30,6 +34,10 @@ export type {
   InternalNote,
   StaffQueueQueryParams,
   PaginatedStaffTickets,
+  ActionTaken,
+  CreateActionTakenPayload,
+  RequesterDashboardData,
+  StaffDashboardData,
 };
 
 const TOKEN_KEY = "toktickit_auth_token";
@@ -433,16 +441,41 @@ export async function updateTicketPriority(
 
 export async function updateTicketStatus(
   ticketId: number,
-  currentStatus: string
+  currentStatus: string,
+  expectedUpdatedAt?: string
 ): Promise<Ticket> {
   const res = await fetch(`${API_URL}/api/staff/tickets/${ticketId}/status`, {
     method: "PATCH",
     headers: getAuthHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ currentStatus }),
+    body: JSON.stringify({ currentStatus, expectedUpdatedAt }),
   });
+  if (res.status === 409) {
+    const errorData = await res.json().catch(() => ({}));
+    const err = new Error(
+      errorData.message ||
+        "Conflict: This ticket has been modified by another user. Please reload the latest ticket status."
+    ) as Error & { isConflict: boolean; status: number };
+    err.isConflict = true;
+    err.status = 409;
+    throw err;
+  }
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));
     throw new Error(errorData.message || "Failed to update ticket status");
+  }
+  return res.json();
+}
+
+export async function requesterResolveTicket(
+  ticketId: number
+): Promise<{ id: number; currentStatus: string; requesterResolved: boolean; message: string }> {
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/requester-resolve`, {
+    method: "POST",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+  });
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to indicate resolution");
   }
   return res.json();
 }
@@ -579,4 +612,88 @@ export async function resetUserPassword(id: number, newInitialPassword: string):
   return body;
 }
 
+// ---------------------------------------------------------------------------
+// Actions Taken API Calls (Lab 4 Sprint)
+// ---------------------------------------------------------------------------
 
+export async function fetchActionsTaken(ticketId: number): Promise<ActionTaken[]> {
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/actions-taken`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to retrieve actions taken");
+  }
+
+  return res.json();
+}
+
+export async function createActionTaken(
+  ticketId: number,
+  data: CreateActionTakenPayload
+): Promise<ActionTaken> {
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/actions-taken`, {
+    method: "POST",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(data),
+  });
+
+  const body = await res.json();
+  if (!res.ok) {
+    const errorMsg = body.details?.map((d: { message: string }) => d.message).join(", ") || body.message || "Failed to record action taken";
+    throw new Error(errorMsg);
+  }
+
+  return body;
+}
+
+export async function updateActionTaken(
+  ticketId: number,
+  actionId: number,
+  data: CreateActionTakenPayload
+): Promise<ActionTaken> {
+  const res = await fetch(`${API_URL}/api/tickets/${ticketId}/actions-taken/${actionId}`, {
+    method: "PUT",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(data),
+  });
+
+  const body = await res.json();
+  if (!res.ok) {
+    const errorMsg = body.details?.map((d: { message: string }) => d.message).join(", ") || body.message || "Failed to update action taken";
+    throw new Error(errorMsg);
+  }
+
+  return body;
+}
+
+// ---------------------------------------------------------------------------
+// Role Dashboard API Calls (Lab 4 Sprint - Issue 5)
+// ---------------------------------------------------------------------------
+
+export async function fetchRequesterDashboard(): Promise<RequesterDashboardData> {
+  const res = await fetch(`${API_URL}/api/dashboard/requester`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to retrieve requester dashboard metrics");
+  }
+
+  return res.json();
+}
+
+export async function fetchStaffDashboard(): Promise<StaffDashboardData> {
+  const res = await fetch(`${API_URL}/api/dashboard/staff`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to retrieve staff dashboard metrics");
+  }
+
+  return res.json();
+}

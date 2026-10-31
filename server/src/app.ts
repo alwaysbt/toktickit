@@ -8,11 +8,13 @@ import { upload } from "./middleware/upload.js";
 import type { Priority, Prisma } from "@prisma/client";
 
 import { authRouter } from "./routes/auth.js";
-import { staffRouter } from "./routes/staff.js";
+import { staffRouter, handleStatusUpdate } from "./routes/staff.js";
 import { commentsRouter } from "./routes/comments.js";
 import { notesRouter } from "./routes/notes.js";
 import { adminRouter } from "./routes/admin.js";
-import { extractToken } from "./middleware/auth.js";
+import { actionsTakenRouter } from "./routes/actionsTaken.js";
+import { dashboardRouter } from "./routes/dashboard.js";
+import { extractToken, requireAuth, requirePasswordChanged, requireRole } from "./middleware/auth.js";
 import { verifyToken } from "./utils/jwt.js";
 
 export const app = express();
@@ -39,9 +41,13 @@ app.use("/api/auth", authRouter);
 // IT Staff routes
 app.use("/api/staff", staffRouter);
 
-// Ticket Collaboration routes (Public Comments & Internal Notes)
+// Dashboard routes (Lab 4 Issue 5)
+app.use("/api/dashboard", dashboardRouter);
+
+// Ticket Collaboration routes (Public Comments, Internal Notes & Actions Taken)
 app.use("/api/tickets", commentsRouter);
 app.use("/api/tickets", notesRouter);
+app.use("/api/tickets", actionsTakenRouter);
 
 // Administrator routes
 app.use("/api/admin", adminRouter);
@@ -427,6 +433,12 @@ app.get("/api/tickets/:id", async (req: Request, res: Response) => {
           },
           orderBy: { createdAt: "asc" },
         },
+        actionsTaken: {
+          include: {
+            performedBy: { select: { id: true, fullName: true, email: true, role: true } },
+          },
+          orderBy: { actionDateTime: "asc" },
+        },
       },
     });
 
@@ -503,6 +515,62 @@ app.patch("/api/tickets/:id/resolve-intent", async (req: Request, res: Response)
     return res.status(500).json({ error: "Internal Server Error", message: "Failed to record resolution intent" });
   }
 });
+
+// POST /api/tickets/:id/requester-resolve (Lab 4 API Spec 3.2 Resolution Gate)
+app.post(
+  "/api/tickets/:id/requester-resolve",
+  requireAuth,
+  requirePasswordChanged,
+  async (req: Request, res: Response) => {
+    try {
+      const ticketId = Number(req.params.id);
+      if (isNaN(ticketId)) {
+        return res.status(400).json({ error: "Bad Request", message: "Invalid ticket ID" });
+      }
+
+      const prisma = getPrisma();
+      const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
+
+      if (!ticket) {
+        return res.status(404).json({ error: "Not Found", message: "Ticket not found" });
+      }
+
+      if (req.user!.role === "REQUESTER" && ticket.requesterId !== req.user!.id) {
+        return res.status(403).json({
+          error: "Forbidden",
+          message: "Access denied: you can only indicate resolution on your own tickets.",
+        });
+      }
+
+      // Resolution Gate: sets requesterResolved to true, currentStatus remains unchanged
+      const updated = await prisma.ticket.update({
+        where: { id: ticketId },
+        data: { requesterResolved: true },
+      });
+
+      return res.status(200).json({
+        id: updated.id,
+        ticketNumber: updated.ticketNumber,
+        currentStatus: updated.currentStatus,
+        requesterResolved: updated.requesterResolved,
+        message: "Advisory resolution recorded. IT Staff will review and formally resolve the ticket.",
+      });
+    } catch (err) {
+      console.error("Error recording requester resolution:", err);
+      return res.status(500).json({ error: "Internal Server Error", message: "Failed to record resolution" });
+    }
+  }
+);
+
+// PATCH /api/tickets/:id/status (Lab 4 API Spec 3.1 Status Transitions & Concurrency)
+app.patch(
+  "/api/tickets/:id/status",
+  requireAuth,
+  requirePasswordChanged,
+  requireRole("IT_STAFF", "ADMINISTRATOR"),
+  handleStatusUpdate
+);
+
 
 // ---------------------------------------------------------------------------
 // Attachment Management (Issue 5: Upload, Download & Soft Removal)

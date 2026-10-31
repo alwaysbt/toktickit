@@ -9,6 +9,7 @@ import {
   createComment,
 } from "../api";
 import type { Ticket, Attachment } from "../types";
+import { ActionsTakenSection } from "./ActionsTakenSection";
 
 interface RequesterTicketDetailProps {
   ticketId: number;
@@ -489,6 +490,13 @@ export const RequesterTicketDetail: React.FC<RequesterTicketDetailProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Actions Taken Section (Lab 4 Sprint - Read-Only for Requester) */}
+      <ActionsTakenSection
+        ticketId={ticket.id}
+        initialActions={ticket.actionsTaken}
+        canManage={false}
+      />
 
       {/* Tabs Bar */}
       <ul className="nav nav-tabs mb-4">

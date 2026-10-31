@@ -84,6 +84,7 @@ async function main() {
         fullName: u.fullName,
         role: u.role,
         isActive: u.isActive,
+        passwordHash: defaultPasswordHash,
         mustChangePassword: u.mustChangePassword ?? false,
       },
       create: {
@@ -167,10 +168,47 @@ async function main() {
         },
       });
     }
+
+    // Seed multiple Actions Taken on TKT-2026-000101 (collaborative IT actions)
+    const action1Exists = await prisma.actionTaken.findFirst({
+      where: { ticketId: tkt1.id, actionDescription: { startsWith: "Ran battery diagnostic" } },
+    });
+    if (!action1Exists) {
+      await prisma.actionTaken.create({
+        data: {
+          ticketId: tkt1.id,
+          performedById: michaelStaffId,
+          actionDescription: "Ran battery diagnostic test using Dell Command | Monitor.",
+          result: "Battery health reported as 'Poor', cycle count 840.",
+          followUpRequired: true,
+          followUpNote: "Order replacement battery OEM-5590 and schedule replacement.",
+          attachmentNotes: "battery_diagnostic_report.pdf",
+          actionDateTime: new Date(Date.now() - 3600000 * 5),
+        },
+      });
+    }
+
+    const action2Exists = await prisma.actionTaken.findFirst({
+      where: { ticketId: tkt1.id, actionDescription: { startsWith: "Received replacement battery" } },
+    });
+    if (!action2Exists && davidStaffId) {
+      await prisma.actionTaken.create({
+        data: {
+          ticketId: tkt1.id,
+          performedById: davidStaffId,
+          actionDescription: "Received replacement battery package from vendor storage and inspected seals.",
+          result: "Battery OEM-5590 in good physical condition and verified compatible.",
+          followUpRequired: false,
+          followUpNote: null,
+          attachmentNotes: null,
+          actionDateTime: new Date(Date.now() - 3600000 * 2),
+        },
+      });
+    }
   }
 
   if (sarahId && catNetwork && sysWifi && lisaStaffId) {
-    await prisma.ticket.upsert({
+    const tkt2 = await prisma.ticket.upsert({
       where: { ticketNumber: "TKT-2026-000102" },
       update: {},
       create: {
@@ -187,9 +225,115 @@ async function main() {
         requesterResolved: false,
       },
     });
+
+    const action3Exists = await prisma.actionTaken.findFirst({
+      where: { ticketId: tkt2.id, actionDescription: { startsWith: "Checked access point" } },
+    });
+    if (!action3Exists) {
+      await prisma.actionTaken.create({
+        data: {
+          ticketId: tkt2.id,
+          performedById: lisaStaffId,
+          actionDescription: "Checked access point AP-ENG3-2F logs for MAC authentication timeouts.",
+          result: "Found 802.1X certificate error for user certificate.",
+          followUpRequired: true,
+          followUpNote: "Waiting for user to reinstall KMUTT root certificate.",
+          attachmentNotes: "ap_auth_error_log.png",
+          actionDateTime: new Date(Date.now() - 3600000 * 8),
+        },
+      });
+    }
   }
 
-  console.log("Sample tickets, comments, and notes seeded successfully.");
+  // Seed Ticket 3: Unassigned Critical Ticket (0 Actions Taken)
+  const catSoftware = await prisma.category.findUnique({ where: { name: "Software" } });
+  const sysLEB2 = await prisma.relatedSystem.findUnique({ where: { name: "LEB2 App" } });
+  const sysGrade = await prisma.relatedSystem.findUnique({ where: { name: "Grade Submission App" } });
+  const sysPrinter = await prisma.relatedSystem.findUnique({ where: { name: "Printer" } });
+  const emilyId = userMap.get("emily.davis@toktickit.com");
+  const amandaId = userMap.get("amanda.clark@toktickit.com");
+
+  if (jenniferId && catSoftware && sysLEB2) {
+    await prisma.ticket.upsert({
+      where: { ticketNumber: "TKT-2026-000103" },
+      update: {},
+      create: {
+        ticketNumber: "TKT-2026-000103",
+        requesterId: jenniferId,
+        ownerId: null, // Unassigned
+        categoryId: catSoftware.id,
+        relatedSystemId: sysLEB2.id,
+        summary: "LEB2 assignment upload throws 504 Gateway Timeout",
+        description: "Multiple students cannot upload laboratory PDF files before 18:00 deadline.",
+        requestedPriority: "CRITICAL" as Priority,
+        itPriority: "CRITICAL" as Priority,
+        currentStatus: "New",
+        requesterResolved: false,
+      },
+    });
+  }
+
+  // Seed Ticket 4: Resolved Ticket with Action Taken (Amanda, David Lee)
+  if (amandaId && catSoftware && sysGrade && davidStaffId) {
+    const tkt4 = await prisma.ticket.upsert({
+      where: { ticketNumber: "TKT-2026-000104" },
+      update: {},
+      create: {
+        ticketNumber: "TKT-2026-000104",
+        requesterId: amandaId,
+        ownerId: davidStaffId,
+        categoryId: catSoftware.id,
+        relatedSystemId: sysGrade.id,
+        summary: "Faculty grade export stuck in queued state",
+        description: "Attempting to export semester grades resulted in a spinning loading status for over 2 hours.",
+        requestedPriority: "HIGH" as Priority,
+        itPriority: "HIGH" as Priority,
+        currentStatus: "Resolved",
+        requesterResolved: true,
+      },
+    });
+
+    const action4Exists = await prisma.actionTaken.findFirst({
+      where: { ticketId: tkt4.id },
+    });
+    if (!action4Exists) {
+      await prisma.actionTaken.create({
+        data: {
+          ticketId: tkt4.id,
+          performedById: davidStaffId,
+          actionDescription: "Cleared stuck transaction lock on faculty grading table and recalculated checkpoint.",
+          result: "Locked record freed, faculty submission completed successfully.",
+          followUpRequired: false,
+          followUpNote: null,
+          attachmentNotes: null,
+          actionDateTime: new Date(Date.now() - 3600000 * 24),
+        },
+      });
+    }
+  }
+
+  // Seed Ticket 5: Open Ticket (Emily, Michael Brown, 0 actions taken)
+  if (emilyId && catHardware && sysPrinter && michaelStaffId) {
+    await prisma.ticket.upsert({
+      where: { ticketNumber: "TKT-2026-000105" },
+      update: {},
+      create: {
+        ticketNumber: "TKT-2026-000105",
+        requesterId: emilyId,
+        ownerId: michaelStaffId,
+        categoryId: catHardware.id,
+        relatedSystemId: sysPrinter.id,
+        summary: "Department printer Paper Jam in Tray 2",
+        description: "Red warning light flashing, error code JAM-02 displayed on front panel.",
+        requestedPriority: "MEDIUM" as Priority,
+        itPriority: "MEDIUM" as Priority,
+        currentStatus: "Open",
+        requesterResolved: false,
+      },
+    });
+  }
+
+  console.log("Sample tickets, comments, notes, and actions taken seeded successfully.");
 }
 
 main()
