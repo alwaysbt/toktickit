@@ -13,6 +13,8 @@ import { RequesterTicketDetail } from "./components/RequesterTicketDetail";
 import { StaffTicketQueue } from "./components/StaffTicketQueue";
 import { StaffTicketDetail } from "./components/StaffTicketDetail";
 import { UserManagement } from "./components/UserManagement";
+import { RequesterDashboard } from "./components/RequesterDashboard";
+import { StaffDashboard } from "./components/StaffDashboard";
 
 type UiState = "idle" | "loading" | "success" | "error";
 
@@ -24,6 +26,8 @@ function MainContent() {
     return "my-tickets";
   });
   const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
+  const [requesterFilterStatus, setRequesterFilterStatus] = useState<string | undefined>(undefined);
+  const [staffFilters, setStaffFilters] = useState<{ ownerId?: string; status?: string; itPriority?: string } | undefined>(undefined);
 
   // Lab 1 smoke check state
   const [state, setState] = useState<UiState>("idle");
@@ -55,6 +59,47 @@ function MainContent() {
       <RequesterSelectorModal />
 
       <main className="container flex-grow-1 pb-5">
+        {/* Tab 0: Role Dashboard (Lab 4 Issue 5) */}
+        {activeTab === "dashboard" && (
+          user?.role === "IT_STAFF" || user?.role === "ADMINISTRATOR" ? (
+            <StaffDashboard
+              onCreateTicket={() => {
+                setActiveTab("create-ticket");
+                setSelectedTicketId(null);
+              }}
+              onNavigateToQueue={(filters) => {
+                setStaffFilters(filters);
+                setActiveTab("staff-queue");
+                setSelectedTicketId(null);
+              }}
+              onSelectTicket={(id) => {
+                setSelectedTicketId(id);
+                setActiveTab("staff-queue");
+              }}
+              onNavigateToUserAdmin={() => {
+                setActiveTab("user-admin");
+                setSelectedTicketId(null);
+              }}
+            />
+          ) : (
+            <RequesterDashboard
+              onCreateTicket={() => {
+                setActiveTab("create-ticket");
+                setSelectedTicketId(null);
+              }}
+              onViewMyTickets={(status) => {
+                setRequesterFilterStatus(status);
+                setActiveTab("my-tickets");
+                setSelectedTicketId(null);
+              }}
+              onSelectTicket={(id) => {
+                setSelectedTicketId(id);
+                setActiveTab("my-tickets");
+              }}
+            />
+          )
+        )}
+
         {/* Tab 1: My Tickets View or Ticket Details (Requester) */}
         {activeTab === "my-tickets" && (
           selectedTicketId !== null ? (
@@ -64,6 +109,7 @@ function MainContent() {
             />
           ) : (
             <MyTicketsDashboard
+              initialStatus={requesterFilterStatus}
               onCreateTicket={() => {
                 setActiveTab("create-ticket");
                 setSelectedTicketId(null);
@@ -92,6 +138,7 @@ function MainContent() {
             />
           ) : (
             <StaffTicketQueue
+              initialFilters={staffFilters}
               onSelectTicket={(id) => setSelectedTicketId(id)}
             />
           )

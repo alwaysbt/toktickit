@@ -13,6 +13,7 @@ import { commentsRouter } from "./routes/comments.js";
 import { notesRouter } from "./routes/notes.js";
 import { adminRouter } from "./routes/admin.js";
 import { actionsTakenRouter } from "./routes/actionsTaken.js";
+import { dashboardRouter } from "./routes/dashboard.js";
 import { extractToken, requireAuth, requirePasswordChanged, requireRole } from "./middleware/auth.js";
 import { verifyToken } from "./utils/jwt.js";
 
@@ -39,6 +40,9 @@ app.use("/api/auth", authRouter);
 
 // IT Staff routes
 app.use("/api/staff", staffRouter);
+
+// Dashboard routes (Lab 4 Issue 5)
+app.use("/api/dashboard", dashboardRouter);
 
 // Ticket Collaboration routes (Public Comments, Internal Notes & Actions Taken)
 app.use("/api/tickets", commentsRouter);

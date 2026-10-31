@@ -168,3 +168,74 @@ export interface PaginatedStaffTickets {
   pageSize: number;
   totalPages: number;
 }
+
+// ---------------------------------------------------------------------------
+// Lab 4 Dashboard Models (Issue 5)
+// ---------------------------------------------------------------------------
+
+export interface RequesterDashboardMetrics {
+  openTickets: number;
+  inProgress: number;
+  waitingForRequester: number;
+  recentlyResolved: number;
+  closed: number;
+}
+
+export interface RequesterRecentTicket {
+  id: number;
+  ticketNumber: string;
+  summary: string;
+  currentStatus: string;
+  requestedPriority: Priority;
+  updatedAt: string;
+}
+
+export interface RequesterDashboardData {
+  metrics: RequesterDashboardMetrics;
+  recentTickets: RequesterRecentTicket[];
+}
+
+export interface StaffDashboardMetrics {
+  unassigned: number;
+  myAssigned: number;
+  byStatus: {
+    New: number;
+    Open: number;
+    InProgress: number;
+    WaitingForRequester: number;
+    Resolved: number;
+  };
+  byPriority: {
+    CRITICAL: number;
+    HIGH: number;
+    MEDIUM: number;
+    LOW: number;
+  };
+}
+
+export interface StaffRecentTicket {
+  id: number;
+  ticketNumber: string;
+  summary: string;
+  currentStatus: string;
+  itPriority?: Priority;
+  requestedPriority?: Priority;
+  updatedAt: string;
+  owner?: {
+    id: number;
+    fullName: string;
+  } | null;
+}
+
+export interface AdminMetrics {
+  totalUsers: number;
+  activeStaff: number;
+  activeRequesters: number;
+}
+
+export interface StaffDashboardData {
+  metrics: StaffDashboardMetrics;
+  recentTickets: StaffRecentTicket[];
+  adminMetrics?: AdminMetrics;
+}
+

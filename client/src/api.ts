@@ -15,6 +15,8 @@ import type {
   PaginatedStaffTickets,
   ActionTaken,
   CreateActionTakenPayload,
+  RequesterDashboardData,
+  StaffDashboardData,
 } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
@@ -34,6 +36,8 @@ export type {
   PaginatedStaffTickets,
   ActionTaken,
   CreateActionTakenPayload,
+  RequesterDashboardData,
+  StaffDashboardData,
 };
 
 const TOKEN_KEY = "toktickit_auth_token";
@@ -664,5 +668,32 @@ export async function updateActionTaken(
   return body;
 }
 
+// ---------------------------------------------------------------------------
+// Role Dashboard API Calls (Lab 4 Sprint - Issue 5)
+// ---------------------------------------------------------------------------
 
+export async function fetchRequesterDashboard(): Promise<RequesterDashboardData> {
+  const res = await fetch(`${API_URL}/api/dashboard/requester`, {
+    headers: getAuthHeaders(),
+  });
 
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to retrieve requester dashboard metrics");
+  }
+
+  return res.json();
+}
+
+export async function fetchStaffDashboard(): Promise<StaffDashboardData> {
+  const res = await fetch(`${API_URL}/api/dashboard/staff`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.message || "Failed to retrieve staff dashboard metrics");
+  }
+
+  return res.json();
+}
