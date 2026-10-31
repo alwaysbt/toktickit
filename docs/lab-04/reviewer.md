@@ -36,7 +36,7 @@
   > *"Verified that requester dashboards correctly isolate user data, staff dashboards enforce role-based access and display accurate operational metrics, and administrator dashboards include additional user statistics. Metric cards also navigate correctly to their respective filtered ticket lists. The tests passing overall and no regressions. The implementation meets the requirements and follows the Zen Green design system. Approved to merge into lab4-staging!"*
 
 - **Issue 6 (#50):**
-  > *" ---------------------------------"*
+  > *"All Playwright E2E tests and screenshot capture suites passed successfully. Responsive screenshots across Desktop, Tablet, and Mobile confirm consistent UI quality and adherence to the Zen Green design system.All 154 automated tests pass with zero regressions across Labs 1–4. Documentation (reviewer.md and ai-use.md) and screenshot evidence are complete and verified."*
 
 ---
 
@@ -58,7 +58,7 @@
   > *"Thank you for the thorough review! All role dashboard metrics, access controls, and drill-down filters are verified and passing. Merging `feature/5-role-dashboards` into `lab4-staging`. Proceeding to Issue 6: E2E Playwright Verification, Responsive Evidence & Final Release Hardening."*
 
 - **Issue 6 (#50):**
-  > *"---------------------------------------"*
+  > *"Thank you for the verification and great teamwork throughout Sprint 4! All 154 automated tests pass and responsive screenshot evidence is captured. Preparing the final release PR to main!"*
 
 ---
 
@@ -90,10 +90,10 @@
   > *"I reviewed the new Requester and IT Staff dashboards. The metric cards provide a great operational overview, and the drill-down links make navigating to specific queues very intuitive. You did an excellent job securing the backend queries so Requesters only see their own tickets, and the empty states handle edge cases gracefully. The tests confirming the dashboard calculations look solid and are passing perfectly. I am approving this pull request to be merged!"*
 
 - **Issue 5:**
-  > *"-----------------------------"*
+  > *"I reviewed your final hardening updates and regression tests. The application looks incredibly polished now that the temporary UI elements and console errors have been cleared out. It is great to see that all of our previous work, like the admin user management and file attachments, is still functioning flawlessly without any conflicts from the new features. Your regression tests provide excellent peace of mind that the legacy data is safe. Everything is running smoothly, so I am approving this pull request to be merged!"*
 
 - **Issue 6:**
-  > *"-----------------------------"*
+  > *"I reviewed your final E2E tests and release integration steps. The automated tests perfectly capture the new Actions Taken workflows and dashboard navigation, ensuring the whole system works together seamlessly from start to finish. Your visual and accessibility checks confirm that the Zen Green design looks great and functions correctly across all screen sizes. The final PDF and submission files are complete and well-organized. Outstanding work on completing this final lab! I am approving this pull request to be merged."*
 
 ---
 
@@ -102,6 +102,6 @@
 - **Issue 1:** *"Thanks for the review. I'll continue to the next issue!"*
 - **Issue 2:** *"Thanks for the good review. I'll keep this up and continue till I finish this lab."*
 - **Issue 3:** *"Thanks for the review. I'll resume editing TockTickIT and complete this assignment."*
-- **Issue 4:** *"-------------------------------"*
-- **Issue 5:** *"-------------------------------"*
-- **Issue 6:** *"-------------------------------"*
+- **Issue 4:** *"Thanks for the review. Let me continue to issue 5. More than halfway done!!!."*
+- **Issue 5:** *"Thanks for the review. I'll proceed to the last issue now."*
+- **Issue 6:** *"Thanks for all the help and all the review you did for me. I'll merge to main in the final step soon."*
